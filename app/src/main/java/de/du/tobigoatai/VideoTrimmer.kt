@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -23,7 +24,7 @@ object VideoTrimmer {
         val outputDir = context.getExternalFilesDir(null) ?: context.filesDir
         val outputFile = File(
             outputDir,
-            "TobiGOATai_video_${System.currentTimeMillis()}.mp4"
+            "TobiGOATai_video_" + System.currentTimeMillis() + ".mp4"
         )
 
         val mediaItem = MediaItem.Builder()
@@ -42,14 +43,14 @@ object VideoTrimmer {
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(
-                    mediaItem: MediaItem,
+                    composition: Composition,
                     exportResult: ExportResult
                 ) {
                     onSuccess(outputFile)
                 }
 
                 override fun onError(
-                    mediaItem: MediaItem,
+                    composition: Composition,
                     exportException: ExportException
                 ) {
                     onError(
