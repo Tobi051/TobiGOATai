@@ -33,26 +33,61 @@ data class UiState(
     val exportedVideoPath: String? = null,
     val isLoggedIn: Boolean = false,
     val authToken: String? = null,
-    val username: String = ""
+    val username: String = "",
+    val selectedTab: String = "AI",
+    val showSettings: Boolean = false,
+    val language: String = "de",
+    val darkMode: Boolean = false,
+    val chatBgColor: String = "#FFFFFF",
+    val rememberLogin: Boolean = false
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _state = MutableStateFlow(UiState())
+    private val prefs = application.getSharedPreferences("tobigoatai", Application.MODE_PRIVATE)
+
+    private val _state = MutableStateFlow(
+        UiState(
+            language = prefs.getString("language", "de") ?: "de",
+            darkMode = prefs.getBoolean("darkMode", false),
+            chatBgColor = prefs.getString("chatBgColor", "#FFFFFF") ?: "#FFFFFF",
+            rememberLogin = prefs.getBoolean("rememberLogin", false)
+        )
+    )
     val state: StateFlow<UiState> = _state
 
     private var selectedVideoUri: Uri? = null
 
-    fun login(username: String, password: String) {
+    init {
+        val savedUser = prefs.getString("username", "") ?: ""
+        val savedPass = prefs.getString("password", "") ?: ""
+        val remember = prefs.getBoolean("rememberLogin", false)
+
+        if (remember && savedUser.isNotBlank() && savedPass.isNotBlank()) {
+            login(savedUser, savedPass, remember = true)
+        }
+    }
+
+    fun login(username: String, password: String, remember: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val token = ServerApi.login(username, password)
+
+                if (remember) {
+                    prefs.edit()
+                        .putString("username", username)
+                        .putString("password", password)
+                        .putBoolean("rememberLogin", true)
+                        .apply()
+                }
+
                 _state.value = _state.value.copy(
                     isLoggedIn = true,
                     authToken = token,
                     username = username,
-                    isLoading = false
+                    isLoading = false,
+                    rememberLogin = remember
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
@@ -63,16 +98,26 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun register(username: String, password: String) {
+    fun register(username: String, password: String, remember: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val token = ServerApi.register(username, password)
+
+                if (remember) {
+                    prefs.edit()
+                        .putString("username", username)
+                        .putString("password", password)
+                        .putBoolean("rememberLogin", true)
+                        .apply()
+                }
+
                 _state.value = _state.value.copy(
                     isLoggedIn = true,
                     authToken = token,
                     username = username,
-                    isLoading = false
+                    isLoading = false,
+                    rememberLogin = remember
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
@@ -84,7 +129,54 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
-        _state.value = UiState()
+        if (!_state.value.rememberLogin) {
+            prefs.edit()
+                .remove("username")
+                .remove("password")
+                .putBoolean("rememberLogin", false)
+                .apply()
+        }
+
+        _state.value = _state.value.copy(
+            isLoggedIn = false,
+            authToken = null,
+            username = "",
+            messages = emptyList(),
+            input = "",
+            showSettings = false,
+            selectedTab = "AI"
+        )
+    }
+
+    fun setTab(tab: String) {
+        _state.value = _state.value.copy(selectedTab = tab)
+    }
+
+    fun openSettings() {
+        _state.value = _state.value.copy(showSettings = true)
+    }
+
+    fun closeSettings() {
+        _state.value = _state.value.copy(showSettings = false)
+    }
+
+    fun setLanguage(language: String) {
+        prefs.edit().putString("language", language).apply()
+        _state.value = _state.value.copy(language = language)
+    }
+
+    fun setDarkMode(enabled: Boolean) {
+        prefs.edit().putBoolean("darkMode", enabled).apply()
+        _state.value = _state.value.copy(darkMode = enabled)
+    }
+
+    fun setChatBgColor(color: String) {
+        prefs.edit().putString("chatBgColor", color).apply()
+        _state.value = _state.value.copy(chatBgColor = color)
+    }
+
+    fun setRememberLogin(enabled: Boolean) {
+        _state.value = _state.value.copy(rememberLogin = enabled)
     }
 
     fun updateInput(value: String) {
