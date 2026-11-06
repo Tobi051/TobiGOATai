@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,6 +28,36 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Festen Signaturschluessel vorbereiten
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_BASE64"
+          test -n "$KEYSTORE_PASSWORD"
+
+          SOURCE="$RUNNER_TEMP/tobigoatai.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$SOURCE"
+
+          mkdir -p "$HOME/.android"
+          rm -f "$HOME/.android/debug.keystore"
+
+          keytool -importkeystore -noprompt \
+            -srckeystore "$SOURCE" \
+            -srcstoretype JKS \
+            -srcstorepass:env KEYSTORE_PASSWORD \
+            -srckeypass:env KEYSTORE_PASSWORD \
+            -srcalias tobigoatai \
+            -destkeystore "$HOME/.android/debug.keystore" \
+            -deststoretype JKS \
+            -deststorepass android \
+            -destkeypass android \
+            -destalias androiddebugkey
+
+          rm -f "$SOURCE"
+
       - name: TobiGOATai Debug-APK bauen
         run: gradle assembleDebug
 
@@ -33,3 +66,4 @@ jobs:
         with:
           name: TobiGOATai-APK
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

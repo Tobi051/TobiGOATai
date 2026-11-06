@@ -1,0 +1,4 @@
+
+.tobigoatai-signing/
+*.jks
+*.keystore
