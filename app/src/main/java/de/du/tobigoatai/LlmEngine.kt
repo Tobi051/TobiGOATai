@@ -34,7 +34,18 @@ object LlmEngine {
             }
         }
 
-        load(modelFile.absolutePath)
+        val header = modelFile.inputStream().use { stream ->
+            val bytes = ByteArray(16)
+            val count = stream.read(bytes)
+            bytes.take(count.coerceAtLeast(0)).joinToString(" ") {
+                "%02X".format(it.toInt() and 255)
+            }
+        }
+        try {
+            load(modelFile.absolutePath)
+        } catch (e: Exception) {
+            error("Bytes: ${modelFile.length()}; Header: $header; Fehler: ${e.message}")
+        }
         return uri.lastPathSegment ?: "Lokales Modell"
     }
 
