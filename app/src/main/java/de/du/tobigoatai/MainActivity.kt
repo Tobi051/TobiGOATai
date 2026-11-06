@@ -18,12 +18,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -35,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,14 +65,102 @@ class MainActivity : ComponentActivity() {
 fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
 
+    if (!state.isLoggedIn) {
+        LoginScreen(viewModel)
+        return
+    }
+
+    ChatScreen(viewModel)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginScreen(viewModel: ChatViewModel) {
+    val state by viewModel.state.collectAsState()
+
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text("TobiGOATai – Login") })
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Benutzername") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Passwort") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Button(
+                onClick = { viewModel.login(username, password) },
+                enabled = username.isNotBlank() && password.isNotBlank() && !state.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Einloggen")
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            TextButton(
+                onClick = { viewModel.register(username, password) },
+                enabled = username.isNotBlank() && password.isNotBlank() && !state.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Neues Konto erstellen")
+            }
+
+            state.error?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+
+            if (state.isLoading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(8.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Verbinde …")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatScreen(viewModel: ChatViewModel) {
+    val state by viewModel.state.collectAsState()
+
     var startSeconds by remember { mutableFloatStateOf(0f) }
     var endSeconds by remember { mutableFloatStateOf(10f) }
-
-    val modelPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let(viewModel::loadModel)
-    }
 
     val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -91,8 +184,11 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
             TopAppBar(
                 title = { Text("TobiGOATai") },
                 actions = {
-                    TextButton(onClick = viewModel::clearChat) {
-                        Text("Neu")
+                    IconButton(onClick = viewModel::logout) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Einstellungen")
+                    }
+                    TextButton(onClick = viewModel::logout) {
+                        Text("Abmelden")
                     }
                 }
             )
@@ -109,20 +205,6 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(onClick = {
-                    modelPicker.launch(arrayOf("*/*"))
-                }) {
-                    Text(
-                        if (state.modelReady) {
-                            "Modell wechseln"
-                        } else {
-                            "Modell wählen"
-                        }
-                    )
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                Button(onClick = {
                     filePicker.launch(arrayOf("text/*", "application/pdf"))
                 }) {
                     Text("Datei")
@@ -135,14 +217,6 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
                 }) {
                     Text("Video")
                 }
-            }
-
-            state.modelName.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    "Aktiv: $it",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
             }
 
             state.attachedFileName?.let {
@@ -172,7 +246,7 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
                             "Beschreibe, was auf den extrahierten Bildern wahrscheinlich passiert."
                         )
                     },
-                    enabled = state.modelReady && !state.isLoading
+                    enabled = !state.isLoading
                 ) {
                     Text("Video analysieren")
                 }
@@ -255,7 +329,7 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
                                 if (state.isExporting) {
                                     "Video wird exportiert …"
                                 } else {
-                                    "TobiGOATai denkt lokal nach …"
+                                    "TobiGOATai denkt nach …"
                                 }
                             )
                         }
@@ -272,14 +346,14 @@ fun TobiGOATaiScreen(viewModel: ChatViewModel = viewModel()) {
                     onValueChange = viewModel::updateInput,
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Frage stellen …") },
-                    enabled = state.modelReady && !state.isLoading
+                    enabled = !state.isLoading
                 )
 
                 Spacer(Modifier.width(8.dp))
 
                 Button(
                     onClick = viewModel::send,
-                    enabled = state.modelReady && !state.isLoading
+                    enabled = !state.isLoading
                 ) {
                     Text("Senden")
                 }

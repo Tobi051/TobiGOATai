@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.io.File
 
 data class ChatMessage(
     val text: String,
@@ -25,15 +24,16 @@ data class VideoFrameUi(
 data class UiState(
     val messages: List<ChatMessage> = emptyList(),
     val input: String = "",
-    val modelName: String = "",
     val isLoading: Boolean = false,
-    val modelReady: Boolean = false,
     val error: String? = null,
     val attachedFileName: String? = null,
     val attachedText: String? = null,
     val videoFrames: List<VideoFrameUi> = emptyList(),
     val isExporting: Boolean = false,
-    val exportedVideoPath: String? = null
+    val exportedVideoPath: String? = null,
+    val isLoggedIn: Boolean = false,
+    val authToken: String? = null,
+    val username: String = ""
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -43,29 +43,48 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private var selectedVideoUri: Uri? = null
 
-    init {
-        LlmEngine.init(application)
-    }
-
-    fun loadModel(uri: Uri) {
+    fun login(username: String, password: String) {
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(isLoading = true, error = null)
-
             try {
-                val modelName = LlmEngine.loadFromUri(uri)
-
+                val token = ServerApi.login(username, password)
                 _state.value = _state.value.copy(
-                    modelReady = true,
-                    isLoading = false,
-                    modelName = modelName
+                    isLoggedIn = true,
+                    authToken = token,
+                    username = username,
+                    isLoading = false
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = "Modell konnte nicht geladen werden: ${t.message}"
+                    error = "Login fehlgeschlagen: ${t.message}"
                 )
             }
         }
+    }
+
+    fun register(username: String, password: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.value = _state.value.copy(isLoading = true, error = null)
+            try {
+                val token = ServerApi.register(username, password)
+                _state.value = _state.value.copy(
+                    isLoggedIn = true,
+                    authToken = token,
+                    username = username,
+                    isLoading = false
+                )
+            } catch (t: Throwable) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    error = "Registrierung fehlgeschlagen: ${t.message}"
+                )
+            }
+        }
+    }
+
+    fun logout() {
+        _state.value = UiState()
     }
 
     fun updateInput(value: String) {
@@ -76,7 +95,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val context = getApplication<Application>()
-
                 val text = if (fileName.endsWith(".pdf", ignoreCase = true)) {
                     context.contentResolver.openInputStream(uri)?.use { stream ->
                         PDDocument.load(stream).use { document ->
@@ -87,7 +105,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader()
                         ?.use { it.readText() }
                 }
-
                 _state.value = _state.value.copy(
                     attachedFileName = fileName,
                     attachedText = text?.take(120_000)
@@ -109,20 +126,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun attachVideo(uri: Uri) {
         selectedVideoUri = uri
-
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = _state.value.copy(isLoading = true, error = null)
-
             try {
                 val context = getApplication<Application>()
-
                 val frames = VideoFrameExtractor.extractFrames(
                     context = context,
                     videoUri = uri,
                     frameCount = 6,
                     maxSide = 896
                 )
-
                 _state.value = _state.value.copy(
                     isLoading = false,
                     videoFrames = frames.map {
@@ -141,17 +154,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun analyzeVideo(question: String) {
         val current = _state.value
         val frames = current.videoFrames
-
-        if (frames.isEmpty() || !current.modelReady || current.isLoading) return
+        if (frames.isEmpty() || !current.isLoggedIn || current.isLoading) return
 
         val prompt = buildString {
             appendLine("Ich habe aus einem Video ${frames.size} Bilder extrahiert.")
             appendLine("Die Bilder stammen von diesen Zeitpunkten:")
-
             frames.forEachIndexed { index, frame ->
                 appendLine("Bild ${index + 1}: ${"%.1f".format(frame.timeSeconds)} Sekunden")
             }
-
             appendLine()
             appendLine("Aufgabe: $question")
             appendLine()
@@ -163,10 +173,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             messages = current.messages + ChatMessage(question, true)
         )
 
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
-                val answer = LlmEngine.generate(prompt)
-
+                val answer = ServerApi.chat(current.authToken!!, prompt)
                 _state.value = _state.value.copy(
                     isLoading = false,
                     messages = _state.value.messages + ChatMessage(answer, false)
@@ -183,9 +192,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun trimVideo(startMs: Long, endMs: Long) {
         val context = getApplication<Application>()
         val uri = selectedVideoUri ?: return
-
         _state.value = _state.value.copy(isExporting = true, error = null)
-
         VideoTrimmer.trim(
             context = context,
             inputUri = uri,
@@ -210,7 +217,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val current = _state.value
         val question = current.input.trim()
 
-        if (question.isEmpty() || !current.modelReady || current.isLoading) return
+        if (question.isEmpty() || !current.isLoggedIn || current.isLoading) return
 
         val prompt = buildString {
             current.attachedText?.let {
@@ -218,7 +225,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 appendLine(it)
                 appendLine()
             }
-
             append("Frage: ")
             append(question)
         }
@@ -229,10 +235,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             messages = current.messages + ChatMessage(question, true)
         )
 
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
-                val answer = LlmEngine.generate(prompt)
-
+                val answer = ServerApi.chat(current.authToken!!, prompt)
                 _state.value = _state.value.copy(
                     isLoading = false,
                     messages = _state.value.messages + ChatMessage(answer, false)
@@ -240,19 +245,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = "Antwort fehlgeschlagen: ${t.message}"
+                    error = "Chat fehlgeschlagen: ${t.message}"
                 )
             }
         }
-    }
-
-    fun clearChat() {
-        LlmEngine.resetConversation()
-        _state.value = _state.value.copy(messages = emptyList())
-    }
-
-    override fun onCleared() {
-        LlmEngine.close()
-        super.onCleared()
     }
 }
