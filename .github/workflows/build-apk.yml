@@ -41,8 +41,8 @@ jobs:
           SOURCE="$RUNNER_TEMP/tobigoatai.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$SOURCE"
 
-          mkdir -p "$HOME/.android"
-          rm -f "$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.config/.android"
+          rm -f "$HOME/.config/.android/debug.keystore"
 
           keytool -importkeystore -noprompt \
             -srckeystore "$SOURCE" \
@@ -50,7 +50,7 @@ jobs:
             -srcstorepass:env KEYSTORE_PASSWORD \
             -srckeypass:env KEYSTORE_PASSWORD \
             -srcalias tobigoatai \
-            -destkeystore "$HOME/.android/debug.keystore" \
+            -destkeystore "$HOME/.config/.android/debug.keystore" \
             -deststoretype JKS \
             -deststorepass android \
             -destkeypass android \
