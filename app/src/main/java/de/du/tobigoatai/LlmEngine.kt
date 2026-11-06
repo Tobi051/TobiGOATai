@@ -26,7 +26,7 @@ object LlmEngine {
     fun loadFromUri(uri: Uri): String {
         val appContext = context ?: error("App-Kontext ist nicht initialisiert.")
 
-        val modelFile = File(appContext.filesDir, "tobigoatai-model.litertlm")
+        val modelFile = File(appContext.filesDir, "tobigoatai-model.task")
 
         appContext.contentResolver.openInputStream(uri)?.use { input ->
             modelFile.outputStream().use { output ->
