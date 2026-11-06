@@ -49,7 +49,7 @@ object LlmEngine {
         return uri.lastPathSegment ?: "Lokales Modell"
     }
 
-    fun load(modelPath: String, contextWindowTokens: Int = 4096) {
+    fun load(modelPath: String, contextWindowTokens: Int = 2048) {
         val appContext = context ?: error("App-Kontext ist nicht initialisiert.")
 
         close()
