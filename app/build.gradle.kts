@@ -1,12 +1,11 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "de.du.tobigoatai"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "de.du.tobigoatai"
@@ -27,15 +26,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
+}
 
-    composeOptions {
+configurations.all {
+    resolutionStrategy {
+        force("org.jetbrains.kotlin:kotlin-stdlib:2.2.20")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.20")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.20")
     }
 }
 
@@ -45,6 +45,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui:1.7.6")
     implementation("androidx.compose.material3:material3:1.3.1")
+implementation("androidx.compose.material:material-icons-extended:1.7.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     implementation("com.google.mediapipe:tasks-genai:0.10.35")
@@ -54,4 +55,8 @@ dependencies {
 
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
+
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.2")
 }
