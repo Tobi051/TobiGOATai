@@ -58,6 +58,9 @@ jobs:
 
           rm -f "$SOURCE"
 
+      - name: Verwendete Signierung anzeigen
+        run: gradle :app:signingReport --console=plain
+
       - name: TobiGOATai Debug-APK bauen
         run: gradle assembleDebug
 
