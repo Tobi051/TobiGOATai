@@ -87,7 +87,7 @@ fun VideoFeedScreen() {
         } else {
             val queries = listOf(
                 "official music video",
-                "tiktok trending sounds 2026",
+                "tiktok trend sounds",
                 "looksmaxxing songs",
                 "peak songs",
                 "best songs of all time",
