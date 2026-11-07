@@ -89,6 +89,7 @@ fun VideoFeedScreen() {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.mediaPlaybackRequiresUserGesture = false
+setInitialScale(100)
                                     webViewClient = WebViewClient()
                                     webChromeClient = WebChromeClient()
 
