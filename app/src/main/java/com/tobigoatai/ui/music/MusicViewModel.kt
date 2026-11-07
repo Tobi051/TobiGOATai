@@ -125,73 +125,88 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
 
-            try {
-                val encoded = URLEncoder.encode(q, "UTF-8")
-
-                var audiusUrl = "$audiusApi/tracks/search?query=$encoded&limit=30"
-                if (_uiState.value.onlyDownloadable) {
-                    audiusUrl += "&only_downloadable=true"
-                }
-
-                val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=30&search=$encoded"
-
-                val audiusJson = withContext(Dispatchers.IO) {
-                    URL(audiusUrl).openStream().bufferedReader().readText()
-                }
-
-                val jamendoJson = withContext(Dispatchers.IO) {
-                    URL(jamendoUrl).openStream().bufferedReader().readText()
-                }
-
-                val audiusResponse = gson.fromJson(audiusJson, AudiusSearchResponse::class.java)
-                val jamendoResponse = gson.fromJson(jamendoJson, JamendoResponse::class.java)
-
-                val audiusSongs = audiusResponse.data?.map { track ->
-                    SearchResult(
-                        id = track.id ?: "",
-                        title = track.title ?: "Unbekannter Titel",
-                        artist = track.user?.name ?: "Unbekannter Künstler",
-                        thumbnail = track.artwork?.medium ?: track.artwork?.small,
-                        audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream?app_name=TobiGOATai",
-                        isDownloadable = (track.downloadable == true) || (track.isDownloadable == true),
-                        source = "Audius"
-                    )
-                }?.filter { it.id.isNotBlank() } ?: emptyList()
-
-                val jamendoSongs = jamendoResponse.results?.map { track ->
-                    val downloadable = track.audiodownloadAllowed == true && !track.audiodownload.isNullOrBlank()
-
-                    SearchResult(
-                        id = "jamendo_${track.id}",
-                        title = track.name ?: "Unbekannter Titel",
-                        artist = track.artistName ?: "Unbekannter Künstler",
-                        thumbnail = track.albumImage,
-                        audioUrl = track.audio,
-                        downloadUrl = track.audiodownload,
-                        isDownloadable = downloadable,
-                        source = "Jamendo"
-                    )
-                }?.filter { it.id.isNotBlank() && !it.audioUrl.isNullOrBlank() } ?: emptyList()
-
-                val combined = audiusSongs + jamendoSongs
-
-                val finalSongs = if (_uiState.value.onlyDownloadable) {
-                    combined.filter { it.isDownloadable }
-                } else {
-                    combined
-                }
-
-                _uiState.value = _uiState.value.copy(
-                    results = finalSongs,
-                    isSearching = false,
-                    error = if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
-                )
+            val audiusSongs = try {
+                fetchAudius(q)
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSearching = false,
-                    error = e.message ?: "Suche fehlgeschlagen"
-                )
+                emptyList()
             }
+
+            val jamendoSongs = try {
+                fetchJamendo(q)
+            } catch (e: Exception) {
+                emptyList()
+            }
+
+            val combined = audiusSongs + jamendoSongs
+
+            val finalSongs = if (_uiState.value.onlyDownloadable) {
+                combined.filter { it.isDownloadable }
+            } else {
+                combined
+            }
+
+            _uiState.value = _uiState.value.copy(
+                results = finalSongs,
+                isSearching = false,
+                error = if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
+            )
+        }
+    }
+
+    private suspend fun fetchAudius(q: String): List<SearchResult> {
+        return withContext(Dispatchers.IO) {
+            val encoded = URLEncoder.encode(q, "UTF-8")
+            var url = "$audiusApi/tracks/search?query=$encoded&limit=30"
+
+            if (_uiState.value.onlyDownloadable) {
+                url += "&only_downloadable=true"
+            }
+
+            val json = URL(url).openStream().bufferedReader().readText()
+            val response = gson.fromJson(json, AudiusSearchResponse::class.java)
+
+            response.data?.map { track ->
+                SearchResult(
+                    id = track.id ?: "",
+                    title = track.title ?: "Unbekannter Titel",
+                    artist = track.user?.name ?: "Unbekannter Künstler",
+                    thumbnail = track.artwork?.medium ?: track.artwork?.small,
+                    audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream?app_name=TobiGOATai",
+                    isDownloadable = (track.downloadable == true) || (track.isDownloadable == true),
+                    source = "Audius"
+                )
+            }?.filter { it.id.isNotBlank() } ?: emptyList()
+        }
+    }
+
+    private suspend fun fetchJamendo(q: String): List<SearchResult> {
+        return withContext(Dispatchers.IO) {
+            val encoded = URLEncoder.encode(q, "UTF-8")
+            val url = "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=30&search=$encoded&audioformat=mp32&audiodlformat=mp32"
+
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.setRequestProperty("User-Agent", "TobiGOATai")
+            connection.connect()
+
+            val json = connection.inputStream.bufferedReader().readText()
+            connection.disconnect()
+
+            val response = gson.fromJson(json, JamendoResponse::class.java)
+
+            response.results?.map { track ->
+                val downloadable = track.audiodownloadAllowed == true && !track.audiodownload.isNullOrBlank()
+
+                SearchResult(
+                    id = "jamendo_${track.id}",
+                    title = track.name ?: "Unbekannter Titel",
+                    artist = track.artistName ?: "Unbekannter Künstler",
+                    thumbnail = track.albumImage,
+                    audioUrl = track.audio,
+                    downloadUrl = track.audiodownload,
+                    isDownloadable = downloadable,
+                    source = "Jamendo"
+                )
+            }?.filter { it.id.isNotBlank() && !it.audioUrl.isNullOrBlank() } ?: emptyList()
         }
     }
 
@@ -347,6 +362,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     val connection = URL(url).openConnection() as HttpURLConnection
+                    connection.setRequestProperty("User-Agent", "TobiGOATai")
                     connection.connect()
 
                     val code = connection.responseCode
