@@ -38,7 +38,7 @@ data class MusicUiState(
     val currentPlayingId: String? = null,
     val isPlaying: Boolean = false,
     val error: String? = null,
-    val likedIds: Set<String> = emptySet(),
+    val likedSongs: List<SavedSong> = emptyList(),
     val playlists: Map<String, List<SavedSong>> = emptyMap(),
     val queue: List<SearchResult> = emptyList(),
     val queueIndex: Int = -1,
@@ -68,9 +68,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         _uiState.value = _uiState.value.copy(
-            likedIds = likedSongs.map { it.id }.toSet(),
+            likedSongs = likedSongs.toList(),
             playlists = playlists.toMap(),
-            downloadedSongs = downloadedSongs,
+            downloadedSongs = downloadedSongs.toList(),
             downloadedIds = downloadedSongs.map { it.id }.toSet()
         )
 
@@ -98,27 +98,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadDownloads(): MutableList<SavedSong> {
-        return try {
-            val json = downloadsFile.readText()
-            val type = object : com.google.gson.reflect.TypeToken<MutableList<SavedSong>>() {}.type
-            gson.fromJson(json, type) ?: mutableListOf()
-        } catch (e: Exception) {
+        return if (downloadsFile.exists()) {
+            try {
+                val json = downloadsFile.readText()
+                val list = gson.fromJson(json, Array<SavedSong>::class.java)?.toList() ?: emptyList()
+                list.toMutableList()
+            } catch (e: Exception) {
+                mutableListOf()
+            }
+        } else {
             mutableListOf()
         }
     }
 
-    private fun saveDownloads() {
-        downloadsFile.writeText(gson.toJson(downloadedSongs))
-    }
-
     fun onQueryChange(query: String) {
         _uiState.value = _uiState.value.copy(query = query)
-    }
-
-    fun toggleOnlyDownloadable() {
-        _uiState.value = _uiState.value.copy(
-            onlyDownloadable = !_uiState.value.onlyDownloadable
-        )
     }
 
     fun search() {
@@ -167,12 +161,25 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleOnlyDownloadable() {
+        _uiState.value = _uiState.value.copy(
+            onlyDownloadable = !_uiState.value.onlyDownloadable
+        )
+
+        if (_uiState.value.query.isNotBlank()) {
+            search()
+        }
+    }
+
     fun play(song: SearchResult) {
         val results = _uiState.value.results
-        if (results.isEmpty()) return
-
         var queue = results
         var index = queue.indexOfFirst { it.id == song.id }
+
+        if (index < 0) {
+            queue = listOf(song)
+            index = 0
+        }
 
         if (_uiState.value.shuffle) {
             queue = results.shuffled(Random(System.currentTimeMillis()))
@@ -189,31 +196,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         startPlayback(song)
     }
 
-    fun playDownloaded(song: SavedSong) {
-        val file = File(musicDir, "${song.id}.mp3")
-
-        if (!file.exists()) {
-            _uiState.value = _uiState.value.copy(
-                error = "Diese Datei wurde nicht mehr gefunden."
+    fun playSaved(song: SavedSong) {
+        play(
+            SearchResult(
+                id = song.id,
+                title = song.title,
+                artist = song.artist,
+                thumbnail = song.thumbnail
             )
-            return
-        }
-
-        val result = SearchResult(
-            id = song.id,
-            title = song.title,
-            artist = song.artist,
-            thumbnail = song.thumbnail,
-            audioUrl = Uri.fromFile(file).toString()
         )
+    }
 
-        _uiState.value = _uiState.value.copy(
-            queue = listOf(result),
-            queueIndex = 0,
-            currentPlayingId = song.id
-        )
-
-        startPlayback(result)
+    fun playDownloaded(song: SavedSong) {
+        playSaved(song)
     }
 
     private fun startPlayback(song: SearchResult) {
@@ -221,10 +216,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
         } else {
-            song.audioUrl
+            song.audioUrl ?: "$audiusApi/tracks/${song.id}/stream"
         }
 
-        if (audioUri.isNullOrBlank()) {
+        if (audioUri.isBlank()) {
             _uiState.value = _uiState.value.copy(
                 error = "Dieser Song kann momentan nicht abgespielt werden."
             )
@@ -331,16 +326,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val saved = SavedSong(
-                    song.id,
-                    song.title,
-                    song.artist,
-                    song.thumbnail
+                    id = song.id,
+                    title = song.title,
+                    artist = song.artist,
+                    thumbnail = song.thumbnail
                 )
 
                 if (downloadedSongs.none { it.id == song.id }) {
                     downloadedSongs.add(saved)
-                    saveDownloads()
                 }
+
+                saveDownloads(getApplication(), downloadedSongs)
 
                 _uiState.value = _uiState.value.copy(
                     isDownloadingId = null,
@@ -358,18 +354,31 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun saveDownloads(app: Application, songs: List<SavedSong>) {
+        try {
+            downloadsFile.writeText(gson.toJson(songs))
+        } catch (e: Exception) {
+            // Download bleibt trotzdem erhalten
+        }
+    }
+
     fun toggleLike(song: SearchResult) {
         val app = getApplication<Application>()
-        val saved = SavedSong(song.id, song.title, song.artist, song.thumbnail)
+        val saved = SavedSong(
+            id = song.id,
+            title = song.title,
+            artist = song.artist,
+            thumbnail = song.thumbnail
+        )
 
-        if (song.id in _uiState.value.likedIds) {
+        if (song.id in likedSongs.map { it.id }) {
             likedSongs.removeAll { it.id == song.id }
         } else {
             likedSongs.add(saved)
         }
 
         MusicPrefs.saveLiked(app, likedSongs)
-        _uiState.value = _uiState.value.copy(likedIds = likedSongs.map { it.id }.toSet())
+        _uiState.value = _uiState.value.copy(likedSongs = likedSongs.toList())
     }
 
     fun createPlaylist(name: String) {
@@ -383,7 +392,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addToPlaylist(playlist: String, song: SearchResult) {
         val app = getApplication<Application>()
-        val saved = SavedSong(song.id, song.title, song.artist, song.thumbnail)
+        val saved = SavedSong(
+            id = song.id,
+            title = song.title,
+            artist = song.artist,
+            thumbnail = song.thumbnail
+        )
 
         playlists.getOrPut(playlist) { mutableListOf() }.add(saved)
         MusicPrefs.savePlaylists(app, playlists)

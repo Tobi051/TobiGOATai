@@ -110,7 +110,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 
                     IconButton(onClick = { viewModel.toggleLike(song) }) {
                         Icon(
-                            if (song.id in state.likedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            if (song.id in state.likedSongs.map { it.id }) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Like"
                         )
                     }
@@ -170,9 +170,31 @@ fun LibraryTab(state: MusicUiState, viewModel: MusicViewModel) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Gelikte Songs", style = MaterialTheme.typography.titleMedium)
 
-        LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
-            items(state.likedIds.toList()) { id ->
-                Text("• $id", modifier = Modifier.padding(vertical = 4.dp))
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            items(state.likedSongs) { song ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                ) {
+                    AsyncImage(
+                        model = song.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).padding(end = 8.dp)
+                    )
+
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(song.artist, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    IconButton(onClick = { viewModel.playSaved(song) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+                    }
+                }
             }
         }
 
@@ -180,12 +202,22 @@ fun LibraryTab(state: MusicUiState, viewModel: MusicViewModel) {
 
         Text("Heruntergeladene Songs", style = MaterialTheme.typography.titleMedium)
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
             items(state.downloadedSongs) { song ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                 ) {
+                    AsyncImage(
+                        model = song.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).padding(end = 8.dp)
+                    )
+
                     Column(Modifier.weight(1f)) {
                         Text(song.title, style = MaterialTheme.typography.bodyLarge)
                         Text(song.artist, style = MaterialTheme.typography.bodySmall)
