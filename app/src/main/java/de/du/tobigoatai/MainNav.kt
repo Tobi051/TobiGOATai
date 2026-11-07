@@ -1,9 +1,8 @@
 package de.du.tobigoatai
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -21,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.tobigoatai.ui.music.MusicScreen
 
@@ -39,7 +39,6 @@ fun MainNav(viewModel: ChatViewModel) {
                     label = null
                 )
 
-                NavigationBarItem(
                 NavigationBarItem(
                     selected = selected == "MUSIC",
                     onClick = { viewModel.setTab("MUSIC") },
@@ -66,36 +65,21 @@ fun MainNav(viewModel: ChatViewModel) {
                 NavigationBarItem(
                     selected = selected == "PLUS",
                     onClick = { viewModel.setTab("PLUS") },
-                    icon = {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = "Plus"
-                        )
-                    },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = "Plus") },
                     label = null
                 )
 
                 NavigationBarItem(
                     selected = selected == "CHAT",
                     onClick = { viewModel.setTab("CHAT") },
-                    icon = {
-                        Icon(
-                            Icons.Filled.Chat,
-                            contentDescription = "Chat"
-                        )
-                    },
+                    icon = { Icon(Icons.Filled.Chat, contentDescription = "Chat") },
                     label = null
                 )
 
                 NavigationBarItem(
                     selected = selected == "PROFILE",
                     onClick = { viewModel.setTab("PROFILE") },
-                    icon = {
-                        Icon(
-                            Icons.Filled.Person,
-                            contentDescription = "Profil"
-                        )
-                    },
+                    icon = { Icon(Icons.Filled.Person, contentDescription = "Profil") },
                     label = null
                 )
             }
