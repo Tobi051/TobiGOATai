@@ -1,9 +1,8 @@
 package de.du.tobigoatai
 
-import android.webkit.WebSettings
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.webkit.WebChromeClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +57,7 @@ fun VideoFeedScreen() {
         modifier = Modifier.fillMaxSize()
     ) { page ->
         val item = items[page]
+        val isCurrentPage = pagerState.currentPage == page
 
         key(item.videoId) {
             Box(
@@ -65,48 +65,50 @@ fun VideoFeedScreen() {
                     .fillMaxSize()
                     .background(Color.Black)
             ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        WebView(context).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            webViewClient = WebViewClient()
-                            webChromeClient = WebChromeClient()
+                if (isCurrentPage) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            WebView(context).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.mediaPlaybackRequiresUserGesture = false
+                                webViewClient = WebViewClient()
+                                webChromeClient = WebChromeClient()
 
-                            val html = """
-                                <!DOCTYPE html>
-                                <html>
-                                <body style="margin:0;padding:0;background:#000;">
-                                    <iframe
-                                        width="100%"
-                                        height="100%"
-                                        src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
-                                        title="YouTube video player"
-                                        referrerpolicy="strict-origin-when-cross-origin"
-                                        frameborder="0"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowfullscreen>
-                                    </iframe>
-                                </body>
-                                </html>
-                            """.trimIndent()
+                                val html = """
+                                    <!DOCTYPE html>
+                                    <html>
+                                    <body style="margin:0;padding:0;background:#000;">
+                                        <iframe
+                                            width="100%"
+                                            height="100%"
+                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                            title="YouTube video player"
+                                            referrerpolicy="strict-origin-when-cross-origin"
+                                            frameborder="0"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowfullscreen>
+                                        </iframe>
+                                    </body>
+                                    </html>
+                                """.trimIndent()
 
-                            loadDataWithBaseURL(
-                                "https://com.tobigoatai/",
-                                html,
-                                "text/html",
-                                "utf-8",
-                                null
-                            )
+                                loadDataWithBaseURL(
+                                    "https://com.tobigoatai/",
+                                    html,
+                                    "text/html",
+                                    "utf-8",
+                                    null
+                                )
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.stopLoading()
+                            webView.loadUrl("about:blank")
                         }
-                    },
-                    onRelease = { webView ->
-                        webView.stopLoading()
-                        webView.loadUrl("about:blank")
-                    }
-                )
+                    )
+                }
 
                 Column(
                     modifier = Modifier
