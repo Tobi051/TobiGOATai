@@ -127,7 +127,7 @@ fun VideoFeedScreen() {
             val artist = snip.optString("channelTitle", "Unbekannt")
             val title = snip.optString("title", "").lowercase()
             val channel = artist.lowercase()
-            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke")
+            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd")
             if (bad.any { title.contains(it) || channel.contains(it) }) continue
             val dur = v.optJSONObject("contentDetails")?.optString("duration", "") ?: ""
             val seconds = parseIsoDuration(dur)
@@ -140,6 +140,8 @@ fun VideoFeedScreen() {
                 val p = raw.substring(0, 10).split("-")
                 "${p[2]}.${p[1]}.${p[0]}"
             } else ""
+            val viewCount = stats?.optLong("viewCount", 0) ?: 0
+            if (viewCount < 5000) continue
             val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
             items.add(VideoItem(id, artist, date, views))
             seenIds.value.add(id)
