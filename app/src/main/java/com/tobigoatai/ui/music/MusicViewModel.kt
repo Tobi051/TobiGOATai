@@ -147,10 +147,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }?.filter { it.id.isNotBlank() } ?: emptyList()
 
+                val playableSongs = songs.filter { track ->
+                    track.isDownloadable || isStreamable(track.id)
+                }
+
+                val finalSongs = if (_uiState.value.onlyDownloadable) {
+                    playableSongs.filter { isDownloadable(it.id) }
+                } else {
+                    playableSongs
+                }
+
                 _uiState.value = _uiState.value.copy(
-                    results = songs,
+                    results = finalSongs,
                     isSearching = false,
-                    error = if (songs.isEmpty()) "Keine Songs gefunden" else null
+                    error = if (finalSongs.isEmpty()) "Keine abspielbaren Songs gefunden" else null
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -158,6 +168,42 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     error = e.message ?: "Suche fehlgeschlagen"
                 )
             }
+        }
+    }
+
+    private suspend fun isStreamable(id: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("$audiusApi/tracks/$id/stream?app_name=TobiGOATai")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "HEAD"
+            connection.connect()
+
+            val code = connection.responseCode
+            connection.disconnect()
+
+            code == HttpURLConnection.HTTP_OK
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private suspend fun isDownloadable(id: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("$audiusApi/tracks/$id/download?app_name=TobiGOATai")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "HEAD"
+            connection.connect()
+
+            val code = connection.responseCode
+            connection.disconnect()
+
+            if (code == HttpURLConnection.HTTP_OK) {
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -303,7 +349,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 withContext(Dispatchers.IO) {
-                    val url = URL("$audiusApi/tracks/${song.id}/download")
+                    val url = URL("$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai")
                     val connection = url.openConnection() as HttpURLConnection
                     connection.connect()
 
@@ -427,6 +473,9 @@ data class AudiusTrack(
     val user: AudiusUser? = null,
     val artwork: AudiusArtwork? = null,
     val stream: AudiusStream? = null,
+    @SerializedName("is_streamable")
+    val isStreamable: Boolean? = false,
+
     @SerializedName("downloadable")
     val downloadable: Boolean? = false,
 
