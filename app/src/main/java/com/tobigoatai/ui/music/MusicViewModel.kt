@@ -49,8 +49,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     init {
         _uiState.value = _uiState.value.copy(
             likedIds = likedSongs.map { it.id }.toSet(),
-            playlists = playlists.toMap()  #
-            }
+            playlists = playlists.toMap()
         )
     }
 
