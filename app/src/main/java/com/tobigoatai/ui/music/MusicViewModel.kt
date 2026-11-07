@@ -1,34 +1,43 @@
 package com.tobigoatai.ui.music
 
-import android.app.DownloadManager
+import android.app.Application
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.metrolist.innertube.YouTube
-import com.metrolist.innertube.models.SongItem
-import com.metrolist.innertube.models.YouTubeClient
+import com.metrolist.innertubex.Innertube
+import com.metrolist.innertubex.models.SearchResponse
+import com.metrolist.innertubex.models.YouTubeClient
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.call.body
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 data class MusicUiState(
     val query: String = "",
-    val results: List<SongItem> = emptyList(),
+    val results: List<SearchResult> = emptyList(),
     val isSearching: Boolean = false,
     val currentPlayingId: String? = null,
     val isPlaying: Boolean = false,
     val error: String? = null,
     val likedIds: Set<String> = emptySet(),
-    val playlists: Map<String, List<SavedSong>> = emptyMap(),
-    val queue: List<SongItem> = emptyList(),
+    val playlists: Map<String, List<SearchResult>> = emptyMap(),
+    val queue: List<SearchResult> = emptyList(),
     val queueIndex: Int = -1
 )
 
-class MusicViewModel(application: android.app.Application) : AndroidViewModel(application) {
+data class SearchResult(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val thumbnail: String?
+)
+
+class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val exoPlayer = ExoPlayer.Builder(application).build()
     private val _uiState = MutableStateFlow(MusicUiState())
@@ -40,7 +49,9 @@ class MusicViewModel(application: android.app.Application) : AndroidViewModel(ap
     init {
         _uiState.value = _uiState.value.copy(
             likedIds = likedSongs.map { it.id }.toSet(),
-            playlists = playlists.toMap()
+            playlists = playlists.mapValues { entry ->
+                entry.value.map { SearchResult(it.id, it.title, it.artist, it.thumbnail) }
+            }
         )
     }
 
@@ -53,58 +64,55 @@ class MusicViewModel(application: android.app.Application) : AndroidViewModel(ap
         if (q.isEmpty()) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
-            YouTube.search(q, YouTube.SearchFilter.FILTER_SONG)
-                .onSuccess { result ->
-                    val songs = result.items.filterIsInstance<SongItem>()
-                    _uiState.value = _uiState.value.copy(results = songs, isSearching = false)
-                }
-                .onFailure { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isSearching = false,
-                        error = e.message ?: "Suche fehlgeschlagen"
-                    )
-                }
+            try {
+                val client = Innertube(httpClient = HttpClient(OkHttp))
+                val response = client.search(YouTubeClient.WEB, query = q).body<SearchResponse>()
+                client.close()
+                val songs = response.items
+                    .filterIsInstance<com.metrolist.innertubex.models.SongItem>()
+                    .map { SearchResult(it.id, it.title, it.artists.firstOrNull()?.name ?: "", it.thumbnail) }
+                _uiState.value = _uiState.value.copy(results = songs, isSearching = false)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSearching = false,
+                    error = e.message ?: "Suche fehlgeschlagen"
+                )
+            }
         }
     }
 
-    fun play(song: SongItem) {
+    fun play(song: SearchResult) {
         val queue = _uiState.value.results
         val index = queue.indexOfFirst { it.id == song.id }
         _uiState.value = _uiState.value.copy(
             queue = queue,
             queueIndex = index,
-            currentPlayingId = song.id,
-            isPlaying = false
+            currentPlayingId = song.id
         )
-        startPlayback(song)
+        startPlayback(song.id)
     }
 
-    private fun startPlayback(song: SongItem) {
+    private fun startPlayback(videoId: String) {
         viewModelScope.launch {
-            YouTube.player(song.id, client = YouTubeClient.WEB_REMIX)
-                .onSuccess { resp ->
-                    val format = resp.streamingData?.adaptiveFormats
-                        ?.filter { it.isAudio }
-                        ?.maxByOrNull { it.bitrate }
-                    val url = format?.url
-                    if (url != null) {
-                        exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
-                        exoPlayer.prepare()
-                        exoPlayer.play()
-                        _uiState.value = _uiState.value.copy(isPlaying = true)
-                    } else {
-                        _uiState.value = _uiState.value.copy(
-                            error = "Kein Audio-Stream gefunden",
-                            currentPlayingId = null
-                        )
-                    }
+            try {
+                val client = Innertube(httpClient = HttpClient(OkHttp))
+                val response = client.player(videoId, client = YouTubeClient.WEB_REMIX).body<com.metrolist.innertubex.models.PlayerResponse>()
+                client.close()
+                val format = response.streamingData?.adaptiveFormats
+                    ?.filter { it.isAudio }
+                    ?.maxByOrNull { it.bitrate }
+                val url = format?.url
+                if (url != null) {
+                    exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+                    exoPlayer.prepare()
+                    exoPlayer.play()
+                    _uiState.value = _uiState.value.copy(isPlaying = true)
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Kein Audio-Stream gefunden")
                 }
-                .onFailure { e ->
-                    _uiState.value = _uiState.value.copy(
-                        error = e.message ?: "Playback fehlgeschlagen",
-                        currentPlayingId = null
-                    )
-                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Playback fehlgeschlagen")
+            }
         }
     }
 
@@ -121,24 +129,20 @@ class MusicViewModel(application: android.app.Application) : AndroidViewModel(ap
     fun playNext() {
         val s = _uiState.value
         if (s.queueIndex + 1 < s.queue.size) {
-            val next = s.queue[s.queueIndex + 1]
-            _uiState.value = s.copy(queueIndex = s.queueIndex + 1, currentPlayingId = next.id)
-            startPlayback(next)
+            play(s.queue[s.queueIndex + 1])
         }
     }
 
     fun playPrevious() {
         val s = _uiState.value
         if (s.queueIndex - 1 >= 0) {
-            val prev = s.queue[s.queueIndex - 1]
-            _uiState.value = s.copy(queueIndex = s.queueIndex - 1, currentPlayingId = prev.id)
-            startPlayback(prev)
+            play(s.queue[s.queueIndex - 1])
         }
     }
 
-    fun toggleLike(song: SongItem) {
+    fun toggleLike(song: SearchResult) {
         val app = getApplication<Application>()
-        val saved = SavedSong(song.id, song.title, song.artists.firstOrNull()?.name ?: "", song.thumbnail)
+        val saved = SavedSong(song.id, song.title, song.artist, song.thumbnail)
         if (song.id in _uiState.value.likedIds) {
             likedSongs.removeAll { it.id == song.id }
         } else {
@@ -156,9 +160,9 @@ class MusicViewModel(application: android.app.Application) : AndroidViewModel(ap
         _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
     }
 
-    fun addToPlaylist(playlist: String, song: SongItem) {
+    fun addToPlaylist(playlist: String, song: SearchResult) {
         val app = getApplication<Application>()
-        val saved = SavedSong(song.id, song.title, song.artists.firstOrNull()?.name ?: "", song.thumbnail)
+        val saved = SavedSong(song.id, song.title, song.artist, song.thumbnail)
         playlists.getOrPut(playlist) { mutableListOf() }.add(saved)
         MusicPrefs.savePlaylists(app, playlists)
         _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
@@ -169,28 +173,6 @@ class MusicViewModel(application: android.app.Application) : AndroidViewModel(ap
         playlists.remove(name)
         MusicPrefs.savePlaylists(app, playlists)
         _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
-    }
-
-    fun download(song: SongItem) {
-        viewModelScope.launch {
-            YouTube.player(song.id, client = YouTubeClient.WEB_REMIX)
-                .onSuccess { resp ->
-                    val format = resp.streamingData?.adaptiveFormats
-                        ?.filter { it.isAudio }
-                        ?.maxByOrNull { it.bitrate }
-                    val url = format?.url ?: return@onSuccess
-                    val context = getApplication<Application>()
-                    val request = DownloadManager.Request(Uri.parse(url))
-                        .setTitle(song.title)
-                        .setDescription("TobiGOATai Music Download")
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationInExternalPublicDir(
-                            Environment.DIRECTORY_MUSIC,
-                            "TobiGOATai/${song.title}.m4a"
-                        )
-                    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                }
-        }
     }
 
     override fun onCleared() {

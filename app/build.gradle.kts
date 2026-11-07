@@ -40,6 +40,10 @@ configurations.all {
 }
 
 dependencies {
+implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.12")
+implementation("io.ktor:ktor-client-content-negotiation:2.3.12")
+implementation("io.ktor:ktor-client-okhttp:2.3.12")
+implementation("io.ktor:ktor-client-core:2.3.12")
 implementation("com.google.code.gson:gson:2.10.1")
 implementation("io.coil-kt:coil-compose:2.6.0")
 implementation("androidx.media3:media3-ui:1.4.1")

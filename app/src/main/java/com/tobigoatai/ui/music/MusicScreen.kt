@@ -74,10 +74,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                     )
                     Column(Modifier.weight(1f)) {
                         Text(song.title, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            song.artists.joinToString(", ") { it.name },
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(song.artist, style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = { viewModel.toggleLike(song) }) {
                         Icon(
@@ -92,9 +89,6 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                             if (isCurrent && state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = "Play"
                         )
-                    }
-                    IconButton(onClick = { viewModel.download(song) }) {
-                        Icon(Icons.Default.Download, contentDescription = "Download")
                     }
                 }
             }
@@ -121,7 +115,6 @@ fun LibraryTab(state: MusicUiState, viewModel: MusicViewModel) {
                 Text("• $id", modifier = Modifier.padding(vertical = 4.dp))
             }
         }
-        Text("Downloads landen in: Musik/TobiGOATai/", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -158,8 +151,8 @@ fun PlaylistsTab(state: MusicUiState, viewModel: MusicViewModel) {
                         Text(name, style = MaterialTheme.typography.bodyLarge)
                         Text("${state.playlists[name]?.size ?: 0} Songs", style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { viewModel.deletePlaylist(name) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Löschen")
+                    Button(onClick = { viewModel.deletePlaylist(name) }) {
+                        Text("Löschen")
                     }
                 }
             }
