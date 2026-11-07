@@ -73,8 +73,30 @@ fun VideoFeedScreen() {
                             settings.mediaPlaybackRequiresUserGesture = false
                             webViewClient = WebViewClient()
 
-                            loadUrl(
-                                "https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&enablejsapi=1&origin=https://com.tobigoatai/"
+                            val html = """
+                                <!DOCTYPE html>
+                                <html>
+                                <body style="margin:0;padding:0;background:#000;">
+                                    <iframe
+                                        width="100%"
+                                        height="100%"
+                                        src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                        title="YouTube video player"
+                                        referrerpolicy="strict-origin-when-cross-origin"
+                                        frameborder="0"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowfullscreen>
+                                    </iframe>
+                                </body>
+                                </html>
+                            """.trimIndent()
+
+                            loadDataWithBaseURL(
+                                "https://com.tobigoatai/",
+                                html,
+                                "text/html",
+                                "utf-8",
+                                null
                             )
                         }
                     },
