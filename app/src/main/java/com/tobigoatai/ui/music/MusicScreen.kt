@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,10 +74,10 @@ fun MusicScreen() {
             Spacer(Modifier.height(16.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = { player.seekToPrevious() }) {
-                    Icon(Icons.Default.SkipPrevious, contentDescription = "Zurück")
+                Button(onClick = { player.seekToPrevious() }) {
+                    Text("◀")
                 }
-                IconButton(onClick = {
+                Button(onClick = {
                     if (player.isPlaying) {
                         player.pause()
                         isPlaying = false
@@ -88,13 +86,10 @@ fun MusicScreen() {
                         isPlaying = true
                     }
                 }) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = "Play/Pause"
-                    )
+                    Text(if (isPlaying) "⏸" else "▶")
                 }
-                IconButton(onClick = { player.seekToNext() }) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Weiter")
+                Button(onClick = { player.seekToNext() }) {
+                    Text("▶▶")
                 }
             }
         }
