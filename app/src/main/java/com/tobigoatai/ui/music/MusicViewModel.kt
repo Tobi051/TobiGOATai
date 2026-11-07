@@ -43,7 +43,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MusicUiState> = _uiState
 
     private val gson = Gson()
-    private val pipedApi = "https://pipedapi.kavin.rocks"
+    private val pipedApi = "https://api.piped.private.coffee"
 
     private val likedSongs = MusicPrefs.loadLiked(application)
     private val playlists = MusicPrefs.loadPlaylists(application)
