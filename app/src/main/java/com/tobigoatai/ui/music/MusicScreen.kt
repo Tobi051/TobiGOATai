@@ -16,6 +16,7 @@ import coil.compose.AsyncImage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(viewModel: MusicViewModel = viewModel()) {
+Text("MUSIK v2 - TEST")
     val state by viewModel.uiState.collectAsState()
     var tab by remember { mutableStateOf(0) }
 
