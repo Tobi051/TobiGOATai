@@ -16,7 +16,6 @@ import coil.compose.AsyncImage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(viewModel: MusicViewModel = viewModel()) {
-Text("MUSIK v2 - TEST")
     val state by viewModel.uiState.collectAsState()
     var tab by remember { mutableStateOf(0) }
 
@@ -64,6 +63,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
         LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
             items(state.results) { song ->
                 val isCurrent = state.currentPlayingId == song.id
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
@@ -73,16 +73,40 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                         contentDescription = null,
                         modifier = Modifier.size(56.dp).padding(end = 8.dp)
                     )
+
                     Column(Modifier.weight(1f)) {
                         Text(song.title, style = MaterialTheme.typography.bodyLarge)
                         Text(song.artist, style = MaterialTheme.typography.bodySmall)
                     }
+
+                    IconButton(
+                        onClick = { viewModel.download(song) },
+                        enabled = song.isDownloadable
+                    ) {
+                        if (state.isDownloadingId == song.id) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                if (song.id in state.downloadedIds) {
+                                    Icons.Default.Check
+                                } else {
+                                    Icons.Default.Download
+                                },
+                                contentDescription = "Download"
+                            )
+                        }
+                    }
+
                     IconButton(onClick = { viewModel.toggleLike(song) }) {
                         Icon(
                             if (song.id in state.likedIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Like"
                         )
                     }
+
                     IconButton(onClick = {
                         if (isCurrent) viewModel.togglePlayPause() else viewModel.play(song)
                     }) {
@@ -95,8 +119,31 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
             }
         }
 
+        if (state.currentPlayingId != null) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Slider(
+                    value = state.positionMs.toFloat(),
+                    onValueChange = {
+                        viewModel.seekToFraction(it / state.durationMs.toFloat().coerceAtLeast(1f))
+                    },
+                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(formatTime(state.positionMs))
+                    Text(formatTime(state.durationMs))
+                }
+            }
+        }
+
         if (state.queue.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
                 Button(onClick = viewModel::playPrevious) { Text("◀") }
                 Button(onClick = viewModel::togglePlayPause) {
                     Text(if (state.isPlaying) "⏸" else "▶")
@@ -114,6 +161,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 fun LibraryTab(state: MusicUiState, viewModel: MusicViewModel) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Gelikte Songs", style = MaterialTheme.typography.titleMedium)
+
         LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
             items(state.likedIds.toList()) { id ->
                 Text("• $id", modifier = Modifier.padding(vertical = 4.dp))
@@ -135,6 +183,7 @@ fun PlaylistsTab(state: MusicUiState, viewModel: MusicViewModel) {
                 modifier = Modifier.weight(1f),
                 singleLine = true
             )
+
             Button(onClick = {
                 viewModel.createPlaylist(newPlaylist)
                 newPlaylist = ""
@@ -153,8 +202,12 @@ fun PlaylistsTab(state: MusicUiState, viewModel: MusicViewModel) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(name, style = MaterialTheme.typography.bodyLarge)
-                        Text("${state.playlists[name]?.size ?: 0} Songs", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${state.playlists[name]?.size ?: 0} Songs",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
+
                     Button(onClick = { viewModel.deletePlaylist(name) }) {
                         Text("Löschen")
                     }
@@ -162,4 +215,12 @@ fun PlaylistsTab(state: MusicUiState, viewModel: MusicViewModel) {
             }
         }
     }
+}
+
+fun formatTime(ms: Long): String {
+    val totalSeconds = ms / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+
+    return "%d:%02d".format(minutes, seconds)
 }
