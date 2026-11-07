@@ -95,9 +95,9 @@ setInitialScale(100)
 
                                     val html = """
                                         <!DOCTYPE html>
-                                        <html>
+                                        <html style="height:100%;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                                        <body style="margin:0;padding:0;background:#000;">
+                                        <body style="margin:0;padding:0;background:#000;height:100%;">
                                             <iframe
                                                 width="100%"
                                                 height="100%"
