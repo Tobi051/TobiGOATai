@@ -340,6 +340,18 @@ fun SettingsScreen(viewModel: ChatViewModel) {
                 Text(if (state.darkMode) "An" else "Aus")
             }
 
+            Text("Anstößige Videos filtern", style = MaterialTheme.typography.titleMedium)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = SafeSearchStore.enabled.value,
+                    onCheckedChange = { SafeSearchStore.setEnabled(it) }
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(if (SafeSearchStore.enabled.value) "An" else "Aus")
+            }
+
+            Spacer(Modifier.height(20.dp))
             Text("Hintergrundfarbe AI-Chat", style = MaterialTheme.typography.titleMedium)
 
             Row(

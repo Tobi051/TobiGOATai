@@ -68,6 +68,7 @@ fun VideoFeedScreen() {
     val apiKey = "AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk"
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
+    remember { SafeSearchStore.init(context); true }
     val prefs = remember { context.getSharedPreferences("tobigoatai", Context.MODE_PRIVATE) }
     val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
     val items = remember { mutableStateListOf<VideoItem>() }
@@ -135,6 +136,10 @@ fun VideoFeedScreen() {
             if (title.contains("#shorts") || title.contains("shorts")) continue
             val strict = listOf("official", "vevo", "records", "music video", "official audio")
             if (!strict.any { title.contains(it) || channel.contains(it) }) continue
+            if (SafeSearchStore.enabled.value) {
+                val explicit = listOf("explicit", "nsfw", "porn", "sex", "nude", "naked", "xxx", "18+")
+                if (explicit.any { title.contains(it) || channel.contains(it) }) continue
+            }
             val raw = snip.optString("publishedAt", "")
             val date = if (raw.length >= 10) {
                 val p = raw.substring(0, 10).split("-")
