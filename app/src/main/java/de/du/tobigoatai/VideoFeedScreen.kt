@@ -4,10 +4,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
@@ -60,83 +67,98 @@ fun VideoFeedScreen() {
         val isCurrentPage = pagerState.currentPage == page
 
         key(item.videoId) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black)
+                    .statusBarsPadding()
             ) {
-                if (isCurrentPage) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            WebView(context).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.mediaPlaybackRequiresUserGesture = false
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = false
-                            settings.textZoom = 100
-                                webViewClient = WebViewClient()
-                                webChromeClient = WebChromeClient()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .background(Color.Black)
+                ) {
+                    if (isCurrentPage) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                WebView(context).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    webViewClient = WebViewClient()
+                                    webChromeClient = WebChromeClient()
 
-                                val html = """
-                                    <!DOCTYPE html>
-                                    <html>
-                                    <body style="margin:0;padding:0;background:#000;">
-                                        <iframe
-                                            width="100%"
-                                            height="100%"
-                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
-                                            title="YouTube video player"
-                                            referrerpolicy="strict-origin-when-cross-origin"
-                                            frameborder="0"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                            allowfullscreen>
-                                        </iframe>
-                                    </body>
-                                    </html>
-                                """.trimIndent()
+                                    val html = """
+                                        <!DOCTYPE html>
+                                        <html>
+                                        <body style="margin:0;padding:0;background:#000;">
+                                            <iframe
+                                                width="100%"
+                                                height="100%"
+                                                src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                title="YouTube video player"
+                                                referrerpolicy="strict-origin-when-cross-origin"
+                                                frameborder="0"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowfullscreen>
+                                            </iframe>
+                                        </body>
+                                        </html>
+                                    """.trimIndent()
 
-                                loadDataWithBaseURL(
-                                    "https://com.tobigoatai/",
-                                    html,
-                                    "text/html",
-                                    "utf-8",
-                                    null
-                                )
+                                    loadDataWithBaseURL(
+                                        "https://com.tobigoatai/",
+                                        html,
+                                        "text/html",
+                                        "utf-8",
+                                        null
+                                    )
+                                }
+                            },
+                            onRelease = { webView ->
+                                webView.stopLoading()
+                                webView.loadUrl("about:blank")
                             }
-                        },
-                        onRelease = { webView ->
-                            webView.stopLoading()
-                            webView.loadUrl("about:blank")
-                        }
-                    )
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Column(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(16.dp)
-                        .padding(bottom = 80.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
                 ) {
                     Text(
                         text = item.artist,
                         color = Color.White,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleLarge
                     )
 
-                    Text(
-                        text = "Veröffentlicht: ${item.releaseDate}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Text(
-                        text = item.views,
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = item.releaseDate,
+                            color = Color.White.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+
+                        Text(
+                            text = item.views,
+                            color = Color.White.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
