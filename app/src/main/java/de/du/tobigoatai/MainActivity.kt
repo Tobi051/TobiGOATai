@@ -92,7 +92,7 @@ fun TobiGOATaiApp(viewModel: ChatViewModel) {
         return
     }
 
-    MainTabs(viewModel)
+    MainNav(viewModel)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
