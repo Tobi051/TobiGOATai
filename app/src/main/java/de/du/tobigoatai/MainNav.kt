@@ -1,6 +1,9 @@
 package de.du.tobigoatai
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -37,13 +40,25 @@ fun MainNav(viewModel: ChatViewModel) {
                 )
 
                 NavigationBarItem(
+                NavigationBarItem(
                     selected = selected == "MUSIC",
                     onClick = { viewModel.setTab("MUSIC") },
                     icon = {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "Musik"
-                        )
+                        Box(
+                            modifier = Modifier.pointerInput(Unit) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        viewModel.setTab("MUSIC")
+                                        FeedRefresh.counter.value++
+                                    }
+                                )
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = "Musik"
+                            )
+                        }
                     },
                     label = null
                 )

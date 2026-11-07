@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,7 +81,7 @@ fun VideoFeedScreen() {
     fun buildUrl(token: String?): String {
         return if (!useSearch) {
             buildString {
-                append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=50")
+                append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=50")
                 if (token != null) append("&pageToken=$token")
                 append("&key=$apiKey")
             }
@@ -123,6 +124,14 @@ fun VideoFeedScreen() {
             val snip = v.getJSONObject("snippet")
             val stats = v.optJSONObject("statistics")
             val artist = snip.optString("channelTitle", "Unbekannt")
+            val title = snip.optString("title", "").lowercase()
+            val channel = artist.lowercase()
+            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke")
+            if (bad.any { title.contains(it) || channel.contains(it) }) continue
+            val dur = v.optJSONObject("contentDetails")?.optString("duration", "") ?: ""
+            val seconds = parseIsoDuration(dur)
+            if (seconds in 1..60) continue
+            if (title.contains("#shorts") || title.contains("shorts")) continue
             val raw = snip.optString("publishedAt", "")
             val date = if (raw.length >= 10) {
                 val p = raw.substring(0, 10).split("-")
@@ -167,7 +176,7 @@ fun VideoFeedScreen() {
                             if (!seenIds.value.contains(id)) ids.add(id)
                         }
                         if (ids.isNotEmpty()) {
-                            val detailsUrl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.joinToString(",")}&key=$apiKey"
+                            val detailsUrl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.joinToString(",")}&key=$apiKey"
                             val details = withContext(Dispatchers.IO) { fetchJson(detailsUrl) }
                             if (details.first == 200) {
                                 added = addFromVideosResponse(JSONObject(details.second))
@@ -200,6 +209,15 @@ fun VideoFeedScreen() {
 
     LaunchedEffect(Unit) { loadMore() }
 
+    LaunchedEffect(FeedRefresh.counter.value) {
+        if (FeedRefresh.counter.value > 0) {
+            items.clear()
+            nextPageToken = null
+            useSearch = false
+            loadMore()
+        }
+    }
+
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
             if (page >= items.size - 2 && !isLoading) {
@@ -224,12 +242,14 @@ fun VideoFeedScreen() {
                     .padding(16.dp)
             )
         } else if (items.isEmpty() && isLoading) {
-            Text(
-                text = "Lade Videos...",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.Center)
-            )
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(Modifier.height(8.dp))
+                Text("Lade Videos...", color = Color.White)
+            }
         } else {
             VerticalPager(
                 state = pagerState,
@@ -400,6 +420,12 @@ fun VideoFeedScreen() {
     }
 }
 
+fun parseIsoDuration(iso: String): Int {
+    val h = Regex("(\\d+)H").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val m = Regex("(\\d+)M").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val s = Regex("(\\d+)S").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    return h * 3600 + m * 60 + s
+}
 fun formatViews(count: Long): String = when {
     count >= 1_000_000 -> String.format("%.1f Mio. Aufrufe", count / 1_000_000.0).replace(".", ",")
     count >= 1_000 -> "${count / 1_000} Tsd. Aufrufe"
