@@ -60,7 +60,7 @@ fun VideoFeedScreen() {
         scope.launch {
             try {
                 val url = buildString {
-                    append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DE&maxResults=10")
+                    append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DEregionCode=DE&maxResults=10videoCategoryId=10regionCode=DE&maxResults=10maxResults=10")
                     if (nextPageToken != null) append("&pageToken=$nextPageToken")
                     append("&key=$apiKey")
                 }
