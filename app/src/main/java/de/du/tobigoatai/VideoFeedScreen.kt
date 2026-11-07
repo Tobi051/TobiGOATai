@@ -86,19 +86,19 @@ fun VideoFeedScreen() {
             }
         } else {
             val queries = listOf(
-                "official music video 2026",
-                "trending songs 2026",
-                "new music this week",
-                "top hits 2026",
-                "viral songs tiktok 2026",
-                "neue deutsche musik 2026",
-                "pop hits 2026",
-                "hip hop hits 2026"
+                "official music video",
+                "tiktok trending sounds 2026",
+                "looksmaxxing songs",
+                "peak songs",
+                "best songs of all time",
+                "top 100 songs 2026",
+                "popular songs 2026",
+                "neue musik 2026 official"
             )
             val q = queries.random()
             buildString {
                 append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=date&relevanceLanguage=de&maxResults=25&q=")
-                append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt", "UTF-8"))
+                append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt -mashup", "UTF-8"))
                 if (token != null) append("&pageToken=$token")
                 append("&key=$apiKey")
             }
