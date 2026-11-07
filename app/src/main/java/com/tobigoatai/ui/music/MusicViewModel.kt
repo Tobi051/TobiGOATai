@@ -127,7 +127,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 var url = "$audiusApi/tracks/search?query=$encoded&limit=30"
 
                 if (_uiState.value.onlyDownloadable) {
-                    url += "&has_downloads=true"
+                    url += "&only_downloadable=true"
                 }
 
                 val json = withContext(Dispatchers.IO) {
@@ -142,8 +142,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         title = track.title ?: "Unbekannter Titel",
                         artist = track.user?.name ?: "Unbekannter Künstler",
                         thumbnail = track.artwork?.medium ?: track.artwork?.small,
-                        audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream",
-                        isDownloadable = track.isDownloadable == true
+                        audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream?app_name=TobiGOATai",
+                        isDownloadable = (track.downloadable == true) || (track.isDownloadable == true)
                     )
                 }?.filter { it.id.isNotBlank() } ?: emptyList()
 
@@ -216,7 +216,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
         } else {
-            song.audioUrl ?: "$audiusApi/tracks/${song.id}/stream"
+            song.audioUrl ?: "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai"
         }
 
         if (audioUri.isBlank()) {
@@ -427,6 +427,9 @@ data class AudiusTrack(
     val user: AudiusUser? = null,
     val artwork: AudiusArtwork? = null,
     val stream: AudiusStream? = null,
+    @SerializedName("downloadable")
+    val downloadable: Boolean? = false,
+
     @SerializedName("is_downloadable")
     val isDownloadable: Boolean? = false
 )
