@@ -47,7 +47,7 @@ data class VideoItem(
 
 @Composable
 fun VideoFeedScreen() {
-    val apiKey = "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do"
+    val apiKey = "AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk"
     val items = remember { mutableStateListOf<VideoItem>() }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
