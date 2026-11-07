@@ -69,6 +69,8 @@ fun VideoFeedScreen() {
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         WebView(context).apply {
+                            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                            overScrollMode = android.view.View.OVER_SCROLL_NEVER
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.mediaPlaybackRequiresUserGesture = false
