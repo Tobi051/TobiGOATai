@@ -261,7 +261,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 withContext(Dispatchers.IO) {
-                    URL(song.audioUrl).openStream().use { input ->
+                    URL("$audiusApi/tracks/${song.id}/download").openStream().use { input ->
                         FileOutputStream(file).use { output ->
                             input.copyTo(output)
                         }
