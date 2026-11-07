@@ -72,7 +72,8 @@ fun VideoFeedScreen() {
                         webViewClient = WebViewClient()
 
                         loadUrl(
-                            "https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0"
+                            "https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0",
+                            mapOf("Referer" to "https://com.tobigoatai/")
                         )
                     }
                 }
