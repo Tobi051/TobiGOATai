@@ -1,95 +1,95 @@
 package com.tobigoatai.ui.music
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicScreen() {
-    val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
-
-    DisposableEffect(Unit) {
-        onDispose { player.release() }
-    }
-
-    var currentUri by remember { mutableStateOf<Uri?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-
-    val filePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let {
-            currentUri = it
-            player.setMediaItem(MediaItem.fromUri(it))
-            player.prepare()
-            player.play()
-            isPlaying = true
-        }
-    }
+fun MusicScreen(viewModel: MusicViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(16.dp)
     ) {
-        Text("Musik", style = MaterialTheme.typography.headlineMedium)
-
-        Spacer(Modifier.height(24.dp))
-
-        Button(onClick = {
-            filePicker.launch(arrayOf("audio/*"))
-        }) {
-            Text("Musikdatei auswählen")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = viewModel::onQueryChange,
+                label = { Text("Song oder Künstler suchen") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            IconButton(onClick = viewModel::search) {
+                Icon(Icons.Default.Search, contentDescription = "Suchen")
+            }
         }
 
-        currentUri?.let { uri ->
-            Spacer(Modifier.height(16.dp))
-            Text("Läuft: ${uri.lastPathSegment}")
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Spacer(Modifier.height(16.dp))
+        if (state.isSearching) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { player.seekToPrevious() }) {
-                    Text("◀")
-                }
-                Button(onClick = {
-                    if (player.isPlaying) {
-                        player.pause()
-                        isPlaying = false
-                    } else {
-                        player.play()
-                        isPlaying = true
+        state.error?.let {
+            Text(text = it, color = MaterialTheme.colorScheme.error)
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f)
+        ) {
+            items(state.results) { song ->
+                val isCurrent = state.currentPlayingId == song.id
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                ) {
+                    AsyncImage(
+                        model = song.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .padding(end = 8.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = song.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = song.artists.joinToString(", ") { it.name },
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                }) {
-                    Text(if (isPlaying) "⏸" else "▶")
-                }
-                Button(onClick = { player.seekToNext() }) {
-                    Text("▶▶")
+                    IconButton(onClick = {
+                        if (isCurrent) viewModel.togglePlayPause() else viewModel.play(song)
+                    }) {
+                        Icon(
+                            imageVector = if (isCurrent && state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isCurrent && state.isPlaying) "Pause" else "Play"
+                        )
+                    }
+                    IconButton(onClick = { viewModel.download(song) }) {
+                        Icon(Icons.Default.Download, contentDescription = "Download")
+                    }
                 }
             }
         }
