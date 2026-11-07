@@ -71,28 +71,8 @@ fun VideoFeedScreen() {
                         settings.mediaPlaybackRequiresUserGesture = false
                         webViewClient = WebViewClient()
 
-                        val html = """
-                            <!DOCTYPE html>
-                            <html>
-                            <body style="margin:0;padding:0;background:#000;">
-                                <iframe
-                                    width="100%"
-                                    height="100%"
-                                    src="https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0"
-                                    frameborder="0"
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    allowfullscreen>
-                                </iframe>
-                            </body>
-                            </html>
-                        """.trimIndent()
-
-                        loadDataWithBaseURL(
-                            null,
-                            html,
-                            "text/html",
-                            "utf-8",
-                            null
+                        loadUrl(
+                            "https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0"
                         )
                     }
                 }
