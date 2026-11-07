@@ -85,6 +85,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text(song.title, style = MaterialTheme.typography.bodyLarge)
                         Text(song.artist, style = MaterialTheme.typography.bodySmall)
+                        Text(song.source, style = MaterialTheme.typography.labelSmall)
                     }
 
                     IconButton(
