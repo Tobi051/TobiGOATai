@@ -128,13 +128,13 @@ fun VideoFeedScreen() {
             val artist = snip.optString("channelTitle", "Unbekannt")
             val title = snip.optString("title", "").lowercase()
             val channel = artist.lowercase()
-            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd")
+            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd", "ai generated", "ai music", "ai song", "lyric video", "lyrics", "visualizer", "fan made", "8d audio", "bass boosted", "merge verses", "vyrma", "ravnir", "dj gg", "gates aura", "midnight-riddim", "ndou advocate", "hymo music", "melody mesh", "phoveo entertainment", "ag&l vibe", "king yc zambia", "mitsu tauren", "hd love official music")
             if (bad.any { title.contains(it) || channel.contains(it) }) continue
             val dur = v.optJSONObject("contentDetails")?.optString("duration", "") ?: ""
             val seconds = parseIsoDuration(dur)
             if (seconds in 1..60) continue
             if (title.contains("#shorts") || title.contains("shorts")) continue
-            val strict = listOf("official", "vevo", "records", "music video", "official audio")
+            val strict = listOf("official", "vevo", "records", "music video", "official audio", "- topic")
             if (!strict.any { title.contains(it) || channel.contains(it) }) continue
             if (SafeSearchStore.enabled.value) {
                 val explicit = listOf("explicit", "nsfw", "porn", "sex", "nude", "naked", "xxx", "18+")
