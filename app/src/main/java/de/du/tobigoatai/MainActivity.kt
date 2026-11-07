@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import com.tobigoatai.ui.music.MusicScreen
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -252,7 +253,7 @@ fun MainTabs(viewModel: ChatViewModel) {
             if (state.selectedTab == "AI") {
                 ChatScreen(viewModel)
             } else {
-                MusicScreen(viewModel)
+                MusicScreen()
             }
         }
     }
@@ -564,25 +565,5 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 Text("Senden")
             }
         }
-    }
-}
-
-@Composable
-fun MusicScreen(viewModel: ChatViewModel) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            "Musik",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        Text("Hier kommt deine Musik-App hin.")
     }
 }
