@@ -81,7 +81,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 
                     IconButton(
                         onClick = { viewModel.download(song) },
-                        enabled = song.isDownloadable
+                        enabled = true
                     ) {
                         if (state.isDownloadingId == song.id) {
                             CircularProgressIndicator(

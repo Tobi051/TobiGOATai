@@ -245,12 +245,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun download(song: SearchResult) {
-        if (!song.isDownloadable) {
-            _uiState.value = _uiState.value.copy(
-                error = "Dieser Song kann nicht heruntergeladen werden."
-            )
-            return
-        }
 
         val file = File(musicDir, "${song.id}.mp3")
 
