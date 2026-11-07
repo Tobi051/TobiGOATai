@@ -52,6 +52,14 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 
         Spacer(Modifier.height(8.dp))
 
+        FilterChip(
+            selected = state.onlyDownloadable,
+            onClick = viewModel::toggleOnlyDownloadable,
+            label = { Text("Nur herunterladbare Songs") }
+        )
+
+        Spacer(Modifier.height(8.dp))
+
         if (state.isSearching) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         }
@@ -165,6 +173,28 @@ fun LibraryTab(state: MusicUiState, viewModel: MusicViewModel) {
         LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
             items(state.likedIds.toList()) { id ->
                 Text("• $id", modifier = Modifier.padding(vertical = 4.dp))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text("Heruntergeladene Songs", style = MaterialTheme.typography.titleMedium)
+
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            items(state.downloadedSongs) { song ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(song.artist, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    IconButton(onClick = { viewModel.playDownloaded(song) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+                    }
+                }
             }
         }
     }
