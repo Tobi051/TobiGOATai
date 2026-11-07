@@ -242,7 +242,7 @@ data class AudiusTrack(
     val id: String? = null,
     val title: String? = null,
     val user: AudiusUser? = null,
-    val artwork: AudiusArtwork? = null
+    val artwork: AudiusArtwork? = null,
     val stream: AudiusStream? = null
 )
 
