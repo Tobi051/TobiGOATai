@@ -45,8 +45,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MusicUiState> = _uiState
 
     private val gson = Gson()
-    private val jamendoApi = "https://api.jamendo.com/v3.0/tracks/"
-    private val jamendoClientId = "709fa152"
+    private val audiusApi = "https://api.audius.co/v1"
 
     private val likedSongs = MusicPrefs.loadLiked(application)
     private val playlists = MusicPrefs.loadPlaylists(application)
@@ -71,23 +70,23 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 val encoded = URLEncoder.encode(q, "UTF-8")
-                val url = "$jamendoApi?client_id=$jamendoClientId&format=json&limit=30&search=$encoded"
+                val url = "$audiusApi/tracks/search?query=$encoded&limit=30"
 
                 val json = withContext(Dispatchers.IO) {
                     URL(url).openStream().bufferedReader().readText()
                 }
 
-                val response = gson.fromJson(json, JamendoResponse::class.java)
+                val response = gson.fromJson(json, AudiusSearchResponse::class.java)
 
-                val songs = response.results?.map { track ->
+                val songs = response.data?.map { track ->
                     SearchResult(
                         id = track.id ?: "",
-                        title = track.name ?: "Unbekannter Titel",
-                        artist = track.artistName ?: "Unbekannter Künstler",
-                        thumbnail = track.albumImage,
-                        audioUrl = track.audio
+                        title = track.title ?: "Unbekannter Titel",
+                        artist = track.user?.name ?: "Unbekannter Künstler",
+                        thumbnail = track.artwork?.medium ?: track.artwork?.small,
+                        audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream"
                     )
-                }?.filter { it.audioUrl != null } ?: emptyList()
+                }?.filter { it.id.isNotBlank() } ?: emptyList()
 
                 _uiState.value = _uiState.value.copy(
                     results = songs,
@@ -179,11 +178,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
         if (newShuffle && state.queue.isNotEmpty()) {
             val current = state.queue.getOrNull(state.queueIndex) ?: return
-            val rest = state.queue.filter { it.id != current.id }.shuffled(Random(System.currentTimeMillis()))
-            val newQueue = listOf(current) + rest
+            val rest = state.queue
+                .filter { it.id != current.id }
+                .shuffled(Random(System.currentTimeMillis()))
 
             _uiState.value = _uiState.value.copy(
-                queue = newQueue,
+                queue = listOf(current) + rest,
                 queueIndex = 0
             )
         }
@@ -234,14 +234,33 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-data class JamendoResponse(
-    val results: List<JamendoTrack>? = null
+data class AudiusSearchResponse(
+    val data: List<AudiusTrack>? = null
 )
 
-data class JamendoTrack(
+data class AudiusTrack(
     val id: String? = null,
-    val name: String? = null,
-    val artistName: String? = null,
-    val albumImage: String? = null,
-    val audio: String? = null
+    val title: String? = null,
+    val user: AudiusUser? = null,
+    val artwork: AudiusArtwork? = null
+    val stream: AudiusStream? = null
+)
+
+data class AudiusStream(
+    val url: String? = null
+)
+
+data class AudiusUser(
+    val name: String? = null
+)
+
+data class AudiusArtwork(
+    @com.google.gson.annotations.SerializedName("150x150")
+    val small: String? = null,
+
+    @com.google.gson.annotations.SerializedName("480x480")
+    val medium: String? = null,
+
+    @com.google.gson.annotations.SerializedName("1000x1000")
+    val large: String? = null
 )
