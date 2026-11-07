@@ -73,11 +73,12 @@ fun VideoFeedScreen() {
                     .background(Color.Black)
                     .statusBarsPadding()
             ) {
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(48.dp))
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                         .aspectRatio(16f / 9f)
                         .background(Color.Black)
                 ) {
@@ -92,8 +93,30 @@ fun VideoFeedScreen() {
                                     webViewClient = WebViewClient()
                                     webChromeClient = WebChromeClient()
 
-                                    loadUrl(
-                                        "https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                    val html = """
+                                        <!DOCTYPE html>
+                                        <html>
+                                        <body style="margin:0;padding:0;background:#000;">
+                                            <iframe
+                                                width="100%"
+                                                height="100%"
+                                                src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                title="YouTube video player"
+                                                referrerpolicy="strict-origin-when-cross-origin"
+                                                frameborder="0"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowfullscreen>
+                                            </iframe>
+                                        </body>
+                                        </html>
+                                    """.trimIndent()
+
+                                    loadDataWithBaseURL(
+                                        "https://com.tobigoatai/",
+                                        html,
+                                        "text/html",
+                                        "utf-8",
+                                        null
                                     )
                                 }
                             },
@@ -105,13 +128,12 @@ fun VideoFeedScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 24.dp)
                 ) {
                     Text(
                         text = item.artist,
@@ -138,6 +160,8 @@ fun VideoFeedScreen() {
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
