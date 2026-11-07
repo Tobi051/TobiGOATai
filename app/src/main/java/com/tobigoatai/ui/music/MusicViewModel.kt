@@ -28,7 +28,9 @@ data class SearchResult(
     val artist: String,
     val thumbnail: String?,
     val audioUrl: String? = null,
-    val isDownloadable: Boolean = false
+    val downloadUrl: String? = null,
+    val isDownloadable: Boolean = false,
+    val source: String = "Audius"
 )
 
 data class MusicUiState(
@@ -59,6 +61,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val gson = Gson()
     private val audiusApi = "https://api.audius.co/v1"
+    private val jamendoClientId = "e6d75b24ce26a0dadcb22ff2b7357694"
     private val musicDir = File(application.filesDir, "music").apply { mkdirs() }
     private val downloadsFile = File(application.filesDir, "downloads.json")
 
@@ -124,33 +127,58 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 val encoded = URLEncoder.encode(q, "UTF-8")
-                var url = "$audiusApi/tracks/search?query=$encoded&limit=30"
 
+                var audiusUrl = "$audiusApi/tracks/search?query=$encoded&limit=30"
                 if (_uiState.value.onlyDownloadable) {
-                    url += "&only_downloadable=true"
+                    audiusUrl += "&only_downloadable=true"
                 }
 
-                val json = withContext(Dispatchers.IO) {
-                    URL(url).openStream().bufferedReader().readText()
+                val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=30&search=$encoded"
+
+                val audiusJson = withContext(Dispatchers.IO) {
+                    URL(audiusUrl).openStream().bufferedReader().readText()
                 }
 
-                val response = gson.fromJson(json, AudiusSearchResponse::class.java)
+                val jamendoJson = withContext(Dispatchers.IO) {
+                    URL(jamendoUrl).openStream().bufferedReader().readText()
+                }
 
-                val songs = response.data?.map { track ->
+                val audiusResponse = gson.fromJson(audiusJson, AudiusSearchResponse::class.java)
+                val jamendoResponse = gson.fromJson(jamendoJson, JamendoResponse::class.java)
+
+                val audiusSongs = audiusResponse.data?.map { track ->
                     SearchResult(
                         id = track.id ?: "",
                         title = track.title ?: "Unbekannter Titel",
                         artist = track.user?.name ?: "Unbekannter Künstler",
                         thumbnail = track.artwork?.medium ?: track.artwork?.small,
                         audioUrl = track.stream?.url ?: "$audiusApi/tracks/${track.id}/stream?app_name=TobiGOATai",
-                        isDownloadable = (track.downloadable == true) || (track.isDownloadable == true)
+                        isDownloadable = (track.downloadable == true) || (track.isDownloadable == true),
+                        source = "Audius"
                     )
                 }?.filter { it.id.isNotBlank() } ?: emptyList()
 
+                val jamendoSongs = jamendoResponse.results?.map { track ->
+                    val downloadable = track.audiodownloadAllowed == true && !track.audiodownload.isNullOrBlank()
+
+                    SearchResult(
+                        id = "jamendo_${track.id}",
+                        title = track.name ?: "Unbekannter Titel",
+                        artist = track.artistName ?: "Unbekannter Künstler",
+                        thumbnail = track.albumImage,
+                        audioUrl = track.audio,
+                        downloadUrl = track.audiodownload,
+                        isDownloadable = downloadable,
+                        source = "Jamendo"
+                    )
+                }?.filter { it.id.isNotBlank() && !it.audioUrl.isNullOrBlank() } ?: emptyList()
+
+                val combined = audiusSongs + jamendoSongs
+
                 val finalSongs = if (_uiState.value.onlyDownloadable) {
-                    songs.filter { it.isDownloadable }
+                    combined.filter { it.isDownloadable }
                 } else {
-                    songs
+                    combined
                 }
 
                 _uiState.value = _uiState.value.copy(
@@ -222,10 +250,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
         } else {
-            song.audioUrl ?: "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai"
+            song.audioUrl
         }
 
-        if (audioUri.isBlank()) {
+        if (audioUri.isNullOrBlank()) {
             _uiState.value = _uiState.value.copy(
                 error = "Dieser Song kann momentan nicht abgespielt werden."
             )
@@ -309,8 +337,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 withContext(Dispatchers.IO) {
-                    val url = URL("$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai")
-                    val connection = url.openConnection() as HttpURLConnection
+                    val url = when (song.source) {
+                        "Jamendo" -> song.downloadUrl
+                        else -> "$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai"
+                    }
+
+                    if (url.isNullOrBlank()) {
+                        throw Exception("Download nicht möglich.")
+                    }
+
+                    val connection = URL(url).openConnection() as HttpURLConnection
                     connection.connect()
 
                     val code = connection.responseCode
@@ -457,4 +493,21 @@ data class AudiusArtwork(
 
     @SerializedName("1000x1000")
     val large: String? = null
+)
+
+data class JamendoResponse(
+    val results: List<JamendoTrack>? = null
+)
+
+data class JamendoTrack(
+    val id: String? = null,
+    val name: String? = null,
+    @SerializedName("artist_name")
+    val artistName: String? = null,
+    @SerializedName("album_image")
+    val albumImage: String? = null,
+    val audio: String? = null,
+    val audiodownload: String? = null,
+    @SerializedName("audiodownload_allowed")
+    val audiodownloadAllowed: Boolean? = false
 )
