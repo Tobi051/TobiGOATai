@@ -13,6 +13,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,51 +58,56 @@ fun VideoFeedScreen() {
     ) { page ->
         val item = items[page]
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-        ) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        webViewClient = WebViewClient()
-
-                        loadUrl(
-                            "https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0",
-                            mapOf("Referer" to "https://com.tobigoatai/")
-                        )
-                    }
-                }
-            )
-
-            Column(
+        key(item.videoId) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(16.dp)
-                    .padding(bottom = 80.dp)
+                    .fillMaxSize()
+                    .background(Color.Black)
             ) {
-                Text(
-                    text = item.artist,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            webViewClient = WebViewClient()
+
+                            loadUrl(
+                                "https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&enablejsapi=1&origin=https://com.tobigoatai/"
+                            )
+                        }
+                    },
+                    onRelease = { webView ->
+                        webView.stopLoading()
+                        webView.loadUrl("about:blank")
+                    }
                 )
 
-                Text(
-                    text = "Veröffentlicht: ${item.releaseDate}",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp)
+                        .padding(bottom = 80.dp)
+                ) {
+                    Text(
+                        text = item.artist,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-                Text(
-                    text = item.views,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                    Text(
+                        text = "Veröffentlicht: ${item.releaseDate}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = item.views,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
     }
