@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -67,7 +68,7 @@ fun VideoFeedScreen() {
         val isCurrentPage = pagerState.currentPage == page
 
         key(item.videoId) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black)
@@ -77,7 +78,7 @@ fun VideoFeedScreen() {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .fillMaxSize()
                         .background(Color.Black)
                 ) {
                     if (isCurrentPage) {
@@ -129,12 +130,12 @@ fun VideoFeedScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp)
                 ) {
                     Text(
                         text = item.artist,
@@ -162,7 +163,6 @@ fun VideoFeedScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
