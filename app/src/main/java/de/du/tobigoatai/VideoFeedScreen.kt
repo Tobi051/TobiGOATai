@@ -79,49 +79,17 @@ fun VideoFeedScreen() {
                                 val html = """
                                     <!DOCTYPE html>
                                     <html>
-                                    <head>
-                                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                                        <style>
-                                            html, body {
-                                                margin: 0;
-                                                padding: 0;
-                                                width: 100%;
-                                                height: 100%;
-                                                overflow: hidden;
-                                                background: #000;
-                                            }
-
-                                            .video-container {
-                                                position: absolute;
-                                                top: 0;
-                                                left: 0;
-                                                width: 100%;
-                                                height: 100%;
-                                                overflow: hidden;
-                                            }
-
-                                            iframe {
-                                                position: absolute;
-                                                top: 0;
-                                                left: 0;
-                                                width: 100%;
-                                                height: 100%;
-                                                border: 0;
-                                                display: block;
-                                            }
-                                        </style>
-                                    </head>
-                                    <body>
-                                        <div class="video-container">
-                                            <iframe
-                                                src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
-                                                title="YouTube video player"
-                                                referrerpolicy="strict-origin-when-cross-origin"
-                                                frameborder="0"
-                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                allowfullscreen>
-                                            </iframe>
-                                        </div>
+                                    <body style="margin:0;padding:0;background:#000;">
+                                        <iframe
+                                            width="100%"
+                                            height="100%"
+                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                            title="YouTube video player"
+                                            referrerpolicy="strict-origin-when-cross-origin"
+                                            frameborder="0"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowfullscreen>
+                                        </iframe>
                                     </body>
                                     </html>
                                 """.trimIndent()
