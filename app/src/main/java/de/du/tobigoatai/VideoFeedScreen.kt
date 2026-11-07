@@ -73,12 +73,11 @@ fun VideoFeedScreen() {
                     .background(Color.Black)
                     .statusBarsPadding()
             ) {
-                Spacer(modifier = Modifier.weight(1f))
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
+                        .weight(1f)
                         .background(Color.Black)
                 ) {
                     if (isCurrentPage) {
@@ -127,7 +126,7 @@ fun VideoFeedScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Column(
                     modifier = Modifier
