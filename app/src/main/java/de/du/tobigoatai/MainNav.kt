@@ -96,7 +96,7 @@ fun MainNav(viewModel: ChatViewModel) {
                 "MUSIC" -> VideoFeedScreen()
                 "PLUS" -> Text("Plus kommt später")
                 "CHAT" -> Text("Chat kommt später")
-                "PROFILE" -> Text("Profil kommt später")
+                "PROFILE" -> ProfileScreen()
                 else -> ChatScreen(viewModel)
             }
         }

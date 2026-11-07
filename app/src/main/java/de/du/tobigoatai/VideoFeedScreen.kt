@@ -4,17 +4,27 @@ import android.content.Context
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +40,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -53,6 +66,7 @@ data class VideoItem(
 fun VideoFeedScreen() {
     val apiKey = "AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk"
     val context = LocalContext.current
+    remember { LikedVideosStore.init(context); true }
     val prefs = remember { context.getSharedPreferences("tobigoatai", Context.MODE_PRIVATE) }
     val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
     val items = remember { mutableStateListOf<VideoItem>() }
@@ -225,6 +239,24 @@ fun VideoFeedScreen() {
                 val isCurrentPage = pagerState.currentPage == page
 
                 key(item.videoId) {
+                    val heartScale = remember { Animatable(1f) }
+                    var showHeart by remember { mutableStateOf(false) }
+
+                    fun likeWithPop() {
+                        val wasLiked = LikedVideosStore.isLiked(item.videoId)
+                        LikedVideosStore.toggle(item)
+                        if (!wasLiked) {
+                            showHeart = true
+                            scope.launch {
+                                heartScale.snapTo(0.4f)
+                                heartScale.animateTo(1.5f, tween(150))
+                                heartScale.animateTo(1f, tween(250))
+                                delay(500)
+                                showHeart = false
+                            }
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -284,6 +316,52 @@ fun VideoFeedScreen() {
                                     }
                                 )
                             }
+                        }
+
+                        // Doppeltipp aufs Video = liken mit Herz-Pop (obere 75%, YouTube-Steuerung unten bleibt frei)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.75f)
+                                .pointerInput(item.videoId) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            likeWithPop()
+                                        }
+                                    )
+                                }
+                        )
+
+                        // Herz-Pop in der Mitte
+                        if (showHeart) {
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = null,
+                                tint = Color.Red,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(100.dp)
+                                    .graphicsLayer {
+                                        scaleX = heartScale.value
+                                        scaleY = heartScale.value
+                                    }
+                            )
+                        }
+
+                        // Like-Button rechts (rot wenn gelikt, weiß wenn nicht)
+                        val liked = LikedVideosStore.isLiked(item.videoId)
+                        IconButton(
+                            onClick = { LikedVideosStore.toggle(item) },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = "Like",
+                                tint = if (liked) Color.Red else Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
                         }
 
                         Column(
