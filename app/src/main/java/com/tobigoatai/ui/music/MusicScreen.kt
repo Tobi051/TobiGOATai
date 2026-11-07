@@ -102,6 +102,9 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                     Text(if (state.isPlaying) "⏸" else "▶")
                 }
                 Button(onClick = viewModel::playNext) { Text("▶▶") }
+                Button(onClick = viewModel::toggleShuffle) {
+                    Text(if (state.shuffle) "🔀 AN" else "🔀 AUS")
+                }
             }
         }
     }
