@@ -88,13 +88,14 @@ fun VideoFeedScreen() {
         } else {
             val queries = listOf(
                 "official music video",
-                "tiktok trend sounds",
+                "official audio",
                 "looksmaxxing songs",
-                "peak songs",
-                "best songs of all time",
-                "top 100 songs 2026",
-                "popular songs 2026",
-                "neue musik 2026 official"
+                "vevo official music video",
+                "official music video 2026",
+                "top music videos 2026",
+                "new music videos 2026",
+                "pop official music video",
+                "hip hop official music video"
             )
             val q = queries.random()
             buildString {
@@ -132,6 +133,8 @@ fun VideoFeedScreen() {
             val seconds = parseIsoDuration(dur)
             if (seconds in 1..60) continue
             if (title.contains("#shorts") || title.contains("shorts")) continue
+            val strict = listOf("official", "vevo", "records", "music video", "official audio")
+            if (!strict.any { title.contains(it) || channel.contains(it) }) continue
             val raw = snip.optString("publishedAt", "")
             val date = if (raw.length >= 10) {
                 val p = raw.substring(0, 10).split("-")
