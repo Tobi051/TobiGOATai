@@ -73,9 +73,12 @@ fun VideoFeedScreen() {
                     .background(Color.Black)
                     .statusBarsPadding()
             ) {
+                Spacer(modifier = Modifier.height(48.dp))
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                         .aspectRatio(16f / 9f)
                         .background(Color.Black)
                 ) {
