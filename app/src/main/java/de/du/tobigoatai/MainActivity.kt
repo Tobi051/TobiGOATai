@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -283,6 +284,15 @@ fun SettingsScreen(viewModel: ChatViewModel) {
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            val context = LocalContext.current
+            val versionName = remember(context) {
+                runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                }.getOrNull() ?: "1.1"
+            }
+
+            Text("TobiGOAT-v $versionName", style = MaterialTheme.typography.titleMedium)
+
             Text("Sprache", style = MaterialTheme.typography.titleMedium)
 
             Row(
