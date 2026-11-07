@@ -7,15 +7,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.metrolist.innertubex.InnerTube
-import com.metrolist.innertubex.models.SearchResponse
-import com.metrolist.innertubex.models.YouTubeClient
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.call.body
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
+import java.net.URLEncoder
+
+data class SearchResult(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val thumbnail: String?
+)
 
 data class MusicUiState(
     val query: String = "",
@@ -30,18 +36,14 @@ data class MusicUiState(
     val queueIndex: Int = -1
 )
 
-data class SearchResult(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val thumbnail: String?
-)
-
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val exoPlayer = ExoPlayer.Builder(application).build()
     private val _uiState = MutableStateFlow(MusicUiState())
     val uiState: StateFlow<MusicUiState> = _uiState
+
+    private val gson = Gson()
+    private val pipedApi = "https://pipedapi.kavin.rocks"
 
     private val likedSongs = MusicPrefs.loadLiked(application)
     private val playlists = MusicPrefs.loadPlaylists(application)
@@ -63,12 +65,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
             try {
-                val client = InnerTube(httpClient = HttpClient(OkHttp))
-                val response = client.search(YouTubeClient.WEB, query = q).body<SearchResponse>()
-                client.close()
-                val songs = response.items
-                    .filterIsInstance<com.metrolist.innertubex.models.SongItem>()
-                    .map { SearchResult(it.id, it.title, it.artists.firstOrNull()?.name ?: "", it.thumbnail) }
+                val json = withContext(Dispatchers.IO) {
+                    URL("$pipedApi/search?q=${URLEncoder.encode(q, "UTF-8")}&filter=music_songs")
+                        .openStream().bufferedReader().readText()
+                }
+                val response = gson.fromJson(json, PipedSearchResponse::class.java)
+                val songs = response.items?.map { item ->
+                    val videoId = item.url?.substringAfter("v=") ?: ""
+                    SearchResult(videoId, item.title ?: "", item.uploaderName ?: "", item.thumbnail)
+                } ?: emptyList()
                 _uiState.value = _uiState.value.copy(results = songs, isSearching = false)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -93,13 +98,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private fun startPlayback(videoId: String) {
         viewModelScope.launch {
             try {
-                val client = InnerTube(httpClient = HttpClient(OkHttp))
-                val response = client.player(videoId, client = YouTubeClient.WEB_REMIX).body<com.metrolist.innertubex.models.PlayerResponse>()
-                client.close()
-                val format = response.streamingData?.adaptiveFormats
-                    ?.filter { it.isAudio }
-                    ?.maxByOrNull { it.bitrate }
-                val url = format?.url
+                val json = withContext(Dispatchers.IO) {
+                    URL("$pipedApi/streams/$videoId")
+                        .openStream().bufferedReader().readText()
+                }
+                val streams = gson.fromJson(json, PipedStreamsResponse::class.java)
+                val audio = streams.audioStreams?.maxByOrNull { it.bitrate ?: 0 }
+                val url = audio?.url
                 if (url != null) {
                     exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
                     exoPlayer.prepare()
@@ -178,3 +183,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
     }
 }
+
+data class PipedSearchResponse(val items: List<PipedSearchItem>?)
+
+data class PipedSearchItem(
+    val url: String?,
+    val title: String?,
+    val uploaderName: String?,
+    val thumbnail: String?
+)
+
+data class PipedStreamsResponse(val audioStreams: List<PipedAudioStream>?)
+
+data class PipedAudioStream(
+    val url: String?,
+    val bitrate: Int?
+)
