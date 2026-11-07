@@ -7,7 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.metrolist.innertubex.Innertube
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.SearchResponse
 import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
@@ -25,7 +25,7 @@ data class MusicUiState(
     val isPlaying: Boolean = false,
     val error: String? = null,
     val likedIds: Set<String> = emptySet(),
-    val playlists: Map<String, List<SearchResult>> = emptyMap(),
+    val playlists: Map<String, List<SavedSong>> = emptyMap(),
     val queue: List<SearchResult> = emptyList(),
     val queueIndex: Int = -1
 )
@@ -49,8 +49,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     init {
         _uiState.value = _uiState.value.copy(
             likedIds = likedSongs.map { it.id }.toSet(),
-            playlists = playlists.mapValues { entry ->
-                entry.value.map { SearchResult(it.id, it.title, it.artist, it.thumbnail) }
+            playlists = playlists.toMap()  #
             }
         )
     }
@@ -65,7 +64,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
             try {
-                val client = Innertube(httpClient = HttpClient(OkHttp))
+                val client = InnerTube(httpClient = HttpClient(OkHttp))
                 val response = client.search(YouTubeClient.WEB, query = q).body<SearchResponse>()
                 client.close()
                 val songs = response.items
@@ -95,7 +94,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private fun startPlayback(videoId: String) {
         viewModelScope.launch {
             try {
-                val client = Innertube(httpClient = HttpClient(OkHttp))
+                val client = InnerTube(httpClient = HttpClient(OkHttp))
                 val response = client.player(videoId, client = YouTubeClient.WEB_REMIX).body<com.metrolist.innertubex.models.PlayerResponse>()
                 client.close()
                 val format = response.streamingData?.adaptiveFormats
