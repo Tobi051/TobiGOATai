@@ -91,10 +91,11 @@ fun VideoFeedScreen() {
                                     webViewClient = WebViewClient()
                                     webChromeClient = WebChromeClient()
 
-                                    val html = """
-                                        <!DOCTYPE html>
-                                        <html>
-                                        <body style="margin:0;padding:0;background:#000;">
+                                val html = """
+                                    <!DOCTYPE html>
+                                    <html>
+                                    <body style="margin:0;padding:0;background:#000;overflow:hidden;">
+                                        <div style="position:fixed;inset:0;overflow:hidden;">
                                             <iframe
                                                 width="100%"
                                                 height="100%"
@@ -103,11 +104,13 @@ fun VideoFeedScreen() {
                                                 referrerpolicy="strict-origin-when-cross-origin"
                                                 frameborder="0"
                                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                allowfullscreen>
+                                                allowfullscreen
+                                                style="position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:177.78vh;min-height:56.25vw;transform:translate(-50%,-50%);border:0;">
                                             </iframe>
-                                        </body>
-                                        </html>
-                                    """.trimIndent()
+                                        </div>
+                                    </body>
+                                    </html>
+                                """.trimIndent()
 
                                     loadDataWithBaseURL(
                                         "https://com.tobigoatai/",
