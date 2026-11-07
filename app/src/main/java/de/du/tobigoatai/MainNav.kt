@@ -41,18 +41,9 @@ fun MainNav(viewModel: ChatViewModel) {
 
                 NavigationBarItem(
                     selected = selected == "MUSIC",
-                    onClick = { viewModel.setTab("MUSIC") },
+                    onClick = { if (selected == "MUSIC") FeedRefresh.counter.value++ else viewModel.setTab("MUSIC") },
                     icon = {
-                        Box(
-                            modifier = Modifier.pointerInput(Unit) {
-                                detectTapGestures(
-                                    onDoubleTap = {
-                                        viewModel.setTab("MUSIC")
-                                        FeedRefresh.counter.value++
-                                    }
-                                )
-                            }
-                        ) {
+                        Box {
                             Icon(
                                 Icons.Filled.PlayArrow,
                                 contentDescription = "Musik"
