@@ -1,5 +1,6 @@
 package de.du.tobigoatai
 
+import android.content.Context
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.URLEncoder
 import java.net.URL
 
 data class VideoItem(
@@ -49,12 +52,75 @@ data class VideoItem(
 @Composable
 fun VideoFeedScreen() {
     val apiKey = "AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk"
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("tobigoatai", Context.MODE_PRIVATE) }
+    val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
     val items = remember { mutableStateListOf<VideoItem>() }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var useSearch by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { items.size })
+
+    fun buildUrl(token: String?): String {
+        return if (!useSearch) {
+            buildString {
+                append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=50")
+                if (token != null) append("&pageToken=$token")
+                append("&key=$apiKey")
+            }
+        } else {
+            val queries = listOf(
+                "neue musik 2026",
+                "deutschrap neu",
+                "pop musik neu",
+                "hip hop neu",
+                "electronic music neu",
+                "rnb neu",
+                "deutsche musik"
+            )
+            val q = queries.random()
+            buildString {
+                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=date&relevanceLanguage=de&maxResults=25&q=")
+                append(URLEncoder.encode(q, "UTF-8"))
+                if (token != null) append("&pageToken=$token")
+                append("&key=$apiKey")
+            }
+        }
+    }
+
+    fun fetchJson(url: String): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connect()
+        val code = conn.responseCode
+        val stream = if (code == 200) conn.inputStream else conn.errorStream
+        return Pair(code, stream?.bufferedReader()?.readText() ?: "")
+    }
+
+    fun addFromVideosResponse(json: JSONObject): Int {
+        val arr = json.getJSONArray("items")
+        var added = 0
+        for (i in 0 until arr.length()) {
+            val v = arr.getJSONObject(i)
+            val id = v.getString("id")
+            if (seenIds.value.contains(id)) continue
+            val snip = v.getJSONObject("snippet")
+            val stats = v.optJSONObject("statistics")
+            val artist = snip.optString("channelTitle", "Unbekannt")
+            val raw = snip.optString("publishedAt", "")
+            val date = if (raw.length >= 10) {
+                val p = raw.substring(0, 10).split("-")
+                "${p[2]}.${p[1]}.${p[0]}"
+            } else ""
+            val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
+            items.add(VideoItem(id, artist, date, views))
+            seenIds.value.add(id)
+            added++
+        }
+        prefs.edit().putStringSet("seenIds", seenIds.value).apply()
+        return added
+    }
 
     fun loadMore() {
         if (isLoading) return
@@ -62,40 +128,48 @@ fun VideoFeedScreen() {
         errorMessage = null
         scope.launch {
             try {
-                val url = buildString {
-                    append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=10")
-                    if (nextPageToken != null) append("&pageToken=$nextPageToken")
-                    append("&key=$apiKey")
-                }
-                val response = withContext(Dispatchers.IO) {
-                    val conn = URL(url).openConnection() as HttpURLConnection
-                    conn.connect()
-                    val code = conn.responseCode
-                    val stream = if (code == 200) conn.inputStream else conn.errorStream
-                    Pair(code, stream?.bufferedReader()?.readText() ?: "")
-                }
-                if (response.first != 200) {
-                    errorMessage = "API Key unavailable"
-                    return@launch
-                }
-                val json = JSONObject(response.second)
-                val token = json.optString("nextPageToken", "")
-                nextPageToken = if (token.isNotEmpty()) token else null
-                val arr = json.getJSONArray("items")
-                for (i in 0 until arr.length()) {
-                    val v = arr.getJSONObject(i)
-                    val id = v.getString("id")
-                    val snip = v.getJSONObject("snippet")
-                    val stats = v.optJSONObject("statistics")
-                    val artist = snip.optString("channelTitle", "Unbekannt")
-                    val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
-                    val raw = snip.optString("publishedAt", "")
-                    val date = if (raw.length >= 10) {
-                        val p = raw.substring(0, 10).split("-")
-                        "${p[2]}.${p[1]}.${p[0]}"
-                    } else ""
-                    val item = VideoItem(id, artist, date, views)
-                    if (items.none { it.videoId == id }) items.add(item)
+                var guard = 0
+                while (guard < 3) {
+                    guard++
+                    val url = buildUrl(nextPageToken)
+                    val response = withContext(Dispatchers.IO) { fetchJson(url) }
+                    if (response.first != 200) {
+                        errorMessage = "API Key unavailable"
+                        break
+                    }
+                    val json = JSONObject(response.second)
+                    val token = json.optString("nextPageToken", "")
+                    nextPageToken = if (token.isNotEmpty()) token else null
+
+                    var added = 0
+                    if (!useSearch) {
+                        added = addFromVideosResponse(json)
+                    } else {
+                        val arr = json.getJSONArray("items")
+                        val ids = mutableListOf<String>()
+                        for (i in 0 until arr.length()) {
+                            val id = arr.getJSONObject(i).getJSONObject("id").getString("videoId")
+                            if (!seenIds.value.contains(id)) ids.add(id)
+                        }
+                        if (ids.isNotEmpty()) {
+                            val detailsUrl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.joinToString(",")}&key=$apiKey"
+                            val details = withContext(Dispatchers.IO) { fetchJson(detailsUrl) }
+                            if (details.first == 200) {
+                                added = addFromVideosResponse(JSONObject(details.second))
+                            }
+                        }
+                    }
+
+                    if (added > 0) break
+                    if (nextPageToken == null) {
+                        if (!useSearch) {
+                            useSearch = true
+                            nextPageToken = null
+                            continue
+                        } else {
+                            break
+                        }
+                    }
                 }
             } catch (e: java.net.UnknownHostException) {
                 errorMessage = "No Internet Connection"
@@ -113,7 +187,7 @@ fun VideoFeedScreen() {
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
-            if (page >= items.size - 2 && nextPageToken != null && !isLoading) {
+            if (page >= items.size - 2 && !isLoading) {
                 loadMore()
             }
         }
@@ -166,8 +240,8 @@ fun VideoFeedScreen() {
                             if (isCurrentPage) {
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
-                                    factory = { context ->
-                                        WebView(context).apply {
+                                    factory = { ctx ->
+                                        WebView(ctx).apply {
                                             settings.javaScriptEnabled = true
                                             settings.domStorageEnabled = true
                                             settings.mediaPlaybackRequiresUserGesture = false
