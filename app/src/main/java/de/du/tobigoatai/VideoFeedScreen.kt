@@ -73,7 +73,7 @@ fun VideoFeedScreen() {
                     .background(Color.Black)
                     .statusBarsPadding()
             ) {
-                Spacer(modifier = Modifier.height(96.dp))
+                Spacer(modifier = Modifier.weight(1f))
 
                 Box(
                     modifier = Modifier
@@ -127,12 +127,13 @@ fun VideoFeedScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.weight(1f))
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .padding(bottom = 24.dp)
                 ) {
                     Text(
                         text = item.artist,
@@ -159,8 +160,6 @@ fun VideoFeedScreen() {
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
