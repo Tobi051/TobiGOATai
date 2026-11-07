@@ -18,17 +18,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
@@ -51,25 +52,33 @@ fun VideoFeedScreen() {
     val items = remember { mutableStateListOf<VideoItem>() }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     fun loadMore() {
         if (isLoading) return
         isLoading = true
+        errorMessage = null
         scope.launch {
             try {
                 val url = buildString {
-                    append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DEregionCode=DE&maxResults=10videoCategoryId=10regionCode=DE&maxResults=10maxResults=10")
+                    append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=10")
                     if (nextPageToken != null) append("&pageToken=$nextPageToken")
                     append("&key=$apiKey")
                 }
                 val response = withContext(Dispatchers.IO) {
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.connect()
-                    conn.inputStream.bufferedReader().readText()
+                    val code = conn.responseCode
+                    val stream = if (code == 200) conn.inputStream else conn.errorStream
+                    Pair(code, stream?.bufferedReader()?.readText() ?: "")
                 }
-                val json = JSONObject(response)
+                if (response.first != 200) {
+                    errorMessage = "API Key unavailable"
+                    return@launch
+                }
+                val json = JSONObject(response.second)
                 val token = json.optString("nextPageToken", "")
                 nextPageToken = if (token.isNotEmpty()) token else null
                 val arr = json.getJSONArray("items")
@@ -88,8 +97,12 @@ fun VideoFeedScreen() {
                     val item = VideoItem(id, artist, date, views)
                     if (items.none { it.videoId == id }) items.add(item)
                 }
+            } catch (e: java.net.UnknownHostException) {
+                errorMessage = "No Internet Connection"
+            } catch (e: java.io.IOException) {
+                errorMessage = "No Internet Connection"
             } catch (e: Exception) {
-                e.printStackTrace()
+                errorMessage = "API Key unavailable"
             } finally {
                 isLoading = false
             }
@@ -106,103 +119,128 @@ fun VideoFeedScreen() {
         }
     }
 
-    VerticalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize()
-    ) { page ->
-        if (page >= items.size) return@VerticalPager
-        val item = items[page]
-        val isCurrentPage = pagerState.currentPage == page
-
-        key(item.videoId) {
-            Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        if (items.isEmpty() && errorMessage != null) {
+            Text(
+                text = errorMessage!!,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .statusBarsPadding()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxSize()
-                        .background(Color.Black)
-                ) {
-                    if (isCurrentPage) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { context ->
-                                WebView(context).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.mediaPlaybackRequiresUserGesture = false
-                                    webViewClient = WebViewClient()
-                                    webChromeClient = WebChromeClient()
+                    .align(Alignment.Center)
+                    .padding(16.dp)
+            )
+        } else if (items.isEmpty() && isLoading) {
+            Text(
+                text = "Lade Videos...",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        } else {
+            VerticalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                if (page >= items.size) return@VerticalPager
+                val item = items[page]
+                val isCurrentPage = pagerState.currentPage == page
 
-                                    val html = """
-                                        <!DOCTYPE html>
-                                        <html>
-                                        <body style="margin:0;padding:0;background:#000;overflow:hidden;">
-                                            <div style="position:fixed;inset:0;overflow:hidden;">
-                                                <iframe
-                                                    width="100%"
-                                                    height="100%"
-                                                    src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
-                                                    title="YouTube video player"
-                                                    referrerpolicy="strict-origin-when-cross-origin"
-                                                    frameborder="0"
-                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                    allowfullscreen
-                                                    style="position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:177.78vh;min-height:56.25vw;transform:translate(-50%,-50%);border:0;">
-                                                </iframe>
-                                            </div>
-                                        </body>
-                                        </html>
-                                    """.trimIndent()
+                key(item.videoId) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                            .statusBarsPadding()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxSize()
+                                .background(Color.Black)
+                        ) {
+                            if (isCurrentPage) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { context ->
+                                        WebView(context).apply {
+                                            settings.javaScriptEnabled = true
+                                            settings.domStorageEnabled = true
+                                            settings.mediaPlaybackRequiresUserGesture = false
+                                            webViewClient = WebViewClient()
+                                            webChromeClient = WebChromeClient()
 
-                                    loadDataWithBaseURL(
-                                        "https://com.tobigoatai/",
-                                        html,
-                                        "text/html",
-                                        "utf-8",
-                                        null
-                                    )
-                                }
-                            },
-                            onRelease = { webView ->
-                                webView.stopLoading()
-                                webView.loadUrl("about:blank")
+                                            val html = """
+                                                <!DOCTYPE html>
+                                                <html>
+                                                <body style="margin:0;padding:0;background:#000;overflow:hidden;">
+                                                    <div style="position:fixed;inset:0;overflow:hidden;">
+                                                        <iframe
+                                                            width="100%"
+                                                            height="100%"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                            title="YouTube video player"
+                                                            referrerpolicy="strict-origin-when-cross-origin"
+                                                            frameborder="0"
+                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                            allowfullscreen
+                                                            style="position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:177.78vh;min-height:56.25vw;transform:translate(-50%,-50%);border:0;">
+                                                        </iframe>
+                                                    </div>
+                                                </body>
+                                                </html>
+                                            """.trimIndent()
+
+                                            loadDataWithBaseURL(
+                                                "https://com.tobigoatai/",
+                                                html,
+                                                "text/html",
+                                                "utf-8",
+                                                null
+                                            )
+                                        }
+                                    },
+                                    onRelease = { webView ->
+                                        webView.stopLoading()
+                                        webView.loadUrl("about:blank")
+                                    }
+                                )
                             }
-                        )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomStart)
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                text = item.artist,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = item.views,
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = item.releaseDate,
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomStart)
-                        .padding(16.dp)
-                ) {
-                    Text(
-                        text = item.artist,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = item.views,
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = item.releaseDate,
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
                 }
             }
         }
