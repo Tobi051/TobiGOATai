@@ -3,6 +3,7 @@ package de.du.tobigoatai
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ fun VideoFeedScreen() {
                             settings.domStorageEnabled = true
                             settings.mediaPlaybackRequiresUserGesture = false
                             webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
 
                             val html = """
                                 <!DOCTYPE html>
