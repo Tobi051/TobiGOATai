@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
+import java.net.HttpURLConnection
 import java.net.URLEncoder
 import kotlin.random.Random
 
@@ -245,7 +246,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun download(song: SearchResult) {
-
         val file = File(musicDir, "${song.id}.mp3")
 
         if (file.exists()) return
@@ -255,11 +255,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 withContext(Dispatchers.IO) {
-                    URL("$audiusApi/tracks/${song.id}/download").openStream().use { input ->
+                    val url = URL("$audiusApi/tracks/${song.id}/download")
+                    val connection = url.openConnection() as HttpURLConnection
+                    connection.connect()
+
+                    val code = connection.responseCode
+
+                    if (code != HttpURLConnection.HTTP_OK) {
+                        val errorStream = connection.errorStream
+                        val errorText = errorStream?.bufferedReader()?.readText() ?: ""
+                        connection.disconnect()
+                        throw Exception("Download nicht möglich (HTTP $code). $errorText")
+                    }
+
+                    connection.inputStream.use { input ->
                         FileOutputStream(file).use { output ->
                             input.copyTo(output)
                         }
                     }
+
+                    connection.disconnect()
                 }
 
                 _uiState.value = _uiState.value.copy(
@@ -276,7 +291,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
     fun toggleLike(song: SearchResult) {
         val app = getApplication<Application>()
         val saved = SavedSong(song.id, song.title, song.artist, song.thumbnail)
