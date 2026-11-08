@@ -55,6 +55,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tobigoatai.ui.music.MusicScreen
+import com.tobigoatai.ui.music.MusicViewModel
 import com.tobigoatai.ui.music.YouTubePlayerBridge
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -69,7 +70,7 @@ data class VideoItem(
 )
 
 @Composable
-fun VideoFeedScreen() {
+fun VideoFeedScreen(musicViewModel: MusicViewModel) {
 val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do", "AIzaSyCAvs_39tLdQxISIvilC7CzZls02TSd5Yc", "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"); var keyIndex = 0; var apiKey = apiKeys[keyIndex]
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
@@ -85,6 +86,7 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showMusicSearch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val musicState by musicViewModel.uiState.collectAsState()
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     fun buildUrl(token: String?): String {
@@ -443,7 +445,13 @@ if (items.isEmpty() && !isLoading) {
                                             )
                                         }
                                     },
-update = { webView -> if (showMusicSearch) { webView.evaluateJavascript("""document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}), "https://www.youtube-nocookie.com");""", null) } },
+update = { webView ->
+    val command = if (musicState.isPlaying) "pauseVideo" else "playVideo"
+    webView.evaluateJavascript(
+        """document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"$command",args:[]}), "https://www.youtube-nocookie.com");""",
+        null
+    )
+},
                                     onRelease = { webView ->
                                         webView.stopLoading()
                                         webView.loadUrl("about:blank")

@@ -98,7 +98,7 @@ fun MainNav(viewModel: ChatViewModel) {
         ) {
             when (selected) {
                 "AI" -> ChatScreen(viewModel)
-                "MUSIC" -> VideoFeedScreen()
+                "MUSIC" -> VideoFeedScreen(musicViewModel)
                 "PLUS" -> Text("Plus kommt später")
                 "CHAT" -> Text("Chat kommt später")
                 "PROFILE" -> ProfileScreen(viewModel)
