@@ -128,7 +128,7 @@ fun VideoFeedScreen() {
             val artist = snip.optString("channelTitle", "Unbekannt")
             val title = snip.optString("title", "").lowercase()
             val channel = artist.lowercase()
-            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd", "ai generated", "ai music", "ai song", "lyric video", "lyrics", "visualizer", "fan made", "8d audio", "bass boosted", "merge verses", "vyrma", "ravnir", "dj gg", "gates aura", "midnight-riddim", "ndou advocate", "hymo music", "melody mesh", "phoveo entertainment", "ag&l vibe", "king yc zambia", "mitsu tauren", "hd love official music")
+            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd", "ai generated", "ai music", "ai song", "lyric video", "lyrics", "visualizer", "fan made", "8d audio", "bass boosted", "remix", "lofi", "lo-fi", "phonk", "parody", "meme", "funny", "bootleg", "megamix", "vip mix", "extended mix", "club mix", "radio edit", "slowed reverb", "status video", "whatsapp status", "vlog", "asmr", "unboxing", "tutorial", "review", "top 10", "best of", "merge verses", "vyrma", "ravnir", "dj gg", "gates aura", "midnight-riddim", "ndou advocate", "hymo music", "melody mesh", "phoveo entertainment", "ag&l vibe", "king yc zambia", "mitsu tauren", "hd love official music")
             if (bad.any { title.contains(it) || channel.contains(it) }) continue
             val dur = v.optJSONObject("contentDetails")?.optString("duration", "") ?: ""
             val seconds = parseIsoDuration(dur)
@@ -136,8 +136,8 @@ fun VideoFeedScreen() {
             if (title.contains("#shorts") || title.contains("shorts")) continue
             val strict = listOf("official", "vevo", "records", "music video", "official audio", "- topic")
             if (!strict.any { title.contains(it) || channel.contains(it) }) continue
-            if (SafeSearchStore.enabled.value) {
-                val explicit = listOf("explicit", "nsfw", "porn", "sex", "nude", "naked", "xxx", "18+")
+            if (true) {
+                val explicit = listOf("explicit", "nsfw", "porn", "sex", "sexy", "nude", "naked", "xxx", "18+", "erotic", "lewd", "onlyfans", "twerk", "lingerie", "bikini", "striptease", "strip tease", "hentai", "sexy girls", "hot girls", "seductive", "sensual")
                 if (explicit.any { title.contains(it) || channel.contains(it) }) continue
             }
             val raw = snip.optString("publishedAt", "")
@@ -146,7 +146,7 @@ fun VideoFeedScreen() {
                 "${p[2]}.${p[1]}.${p[0]}"
             } else ""
             val viewCount = stats?.optLong("viewCount", 0) ?: 0
-            if (viewCount < 5000) continue
+            if (viewCount < 10000) continue
             val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
             items.add(VideoItem(id, artist, date, views))
             seenIds.value.add(id)
