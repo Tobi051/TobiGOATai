@@ -163,7 +163,7 @@ fun VideoFeedScreen() {
         scope.launch {
             try {
                 var guard = 0
-                while (guard < 8) {
+                while (guard < 3) {
                     guard++
                     val url = buildUrl(nextPageToken)
                     val response = withContext(Dispatchers.IO) { fetchJson(url) }
@@ -194,7 +194,7 @@ fun VideoFeedScreen() {
                         }
                     }
 
-                    if (added >= 5) break
+                    if (added >= 2) break
                     if (nextPageToken == null) {
                         if (!useSearch) {
                             useSearch = true
