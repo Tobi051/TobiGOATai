@@ -72,7 +72,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val gson = Gson()
     private val audiusApi = "https://api.audius.co/v1"
     private val jamendoClientId = "664e228b"
-    private val youtubeApiKey = "AIzaSyAbPiH2KTLNcCnsiPPzfdMTqzxOxVEvHwI"
+    private val youtubeApiKey = "AIzaSyCofh2Ah3kgL7roQWMIfrJYv4SPUfsepVc"
     private val musicDir = File(application.filesDir, "music").apply { mkdirs() }
     private val downloadsFile = File(application.filesDir, "downloads.json")
 
