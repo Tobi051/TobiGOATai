@@ -252,7 +252,7 @@ conn.readTimeout = 15000
                     "Fehler: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 if (items.size > initialCount) FeedRefresh.emptyRetryCount = 0 else FeedRefresh.emptyRetryCount++
-autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
+autoLoadAllowed = errorMessage == null
                 isLoading = false
                 if (FeedRefresh.pendingRefresh.value) { FeedRefresh.pendingRefresh.value = false; nextPageToken = null; searchQuery = null; useSearch = true; loadMore() }
             }
