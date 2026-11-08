@@ -71,7 +71,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                 onClick = viewModel::toggleMusicOnly,
                 label = { Text("Musik") }
             )
-        )
+        }
 
         Spacer(Modifier.height(8.dp))
 

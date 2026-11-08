@@ -259,10 +259,10 @@ autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
         YouTubePlayerBridge.requestedVideoId.value = null
         val existingIndex = items.indexOfFirst { it.videoId == videoId }
         if (existingIndex >= 0) {
-            pagerState.scrollToItem(existingIndex)
+            pagerState.scrollToPage(existingIndex)
         } else {
             val response = withContext(Dispatchers.IO) {
-                fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics\    LaunchedEffect(Unit) { loadMore() }id=$videoId\    LaunchedEffect(Unit) { loadMore() }key=$apiKey")
+fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=$videoId&key=$apiKey")
             }
             if (response.first == 200) {
                 val json = JSONObject(response.second)
@@ -279,7 +279,7 @@ autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
                             views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
                         )
                     )
-                    pagerState.scrollToItem(0)
+                    pagerState.scrollToPage(0)
                 }
             }
         }

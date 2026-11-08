@@ -22,6 +22,13 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.random.Random
 
+data class YouTubeSearchResponse(val items: List<YouTubeItem>? = null)
+data class YouTubeItem(val id: YouTubeItemId? = null, val snippet: YouTubeSnippet? = null)
+data class YouTubeItemId(val videoId: String? = null)
+data class YouTubeSnippet(val title: String? = null, val channelTitle: String? = null, val thumbnails: YouTubeThumbnails? = null)
+data class YouTubeThumbnails(val high: YouTubeThumbnail? = null, val medium: YouTubeThumbnail? = null)
+data class YouTubeThumbnail(val url: String? = null)
+
 data class SearchResult(
     val id: String,
     val title: String,
