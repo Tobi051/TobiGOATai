@@ -74,6 +74,8 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     val items = remember { mutableStateListOf<VideoItem>() }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
     var useSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf<String?>(null) }
+    var autoLoadAllowed by remember { mutableStateOf(true) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -98,7 +100,7 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
                 "pop official music video",
                 "hip hop official music video"
             )
-            val q = queries.random()
+            val q = searchQuery ?: queries.random().also { searchQuery = it }
             buildString {
                 append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=date&relevanceLanguage=de&maxResults=25&q=")
                 append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt -mashup", "UTF-8"))
@@ -124,6 +126,7 @@ conn.readTimeout = 15000
         for (i in 0 until arr.length()) {
             val v = arr.getJSONObject(i)
             val id = v.getString("id")
+            if (items.any { it.videoId == id }) continue
             if (seenIds.value.contains(id)) continue
             val snip = v.getJSONObject("snippet")
             val stats = v.optJSONObject("statistics")
@@ -151,16 +154,15 @@ conn.readTimeout = 15000
             if (viewCount < 10000) continue
             val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
             items.add(VideoItem(id, artist, date, views))
-            seenIds.value.add(id)
             added++
         }
-        prefs.edit().putStringSet("seenIds", seenIds.value).apply()
         return added
     }
 
     fun loadMore() {
         if (isLoading) return
         isLoading = true
+        autoLoadAllowed = false
         errorMessage = null
         scope.launch {
             try {
@@ -198,6 +200,7 @@ errorMessage = "API Key unavailable"
                         }
                     }
 
+                    if (added > 0) autoLoadAllowed = true
                     if (added >= 2) break
                     if (nextPageToken == null) {
                         if (!useSearch) {
@@ -226,17 +229,21 @@ errorMessage = "API Key unavailable"
     LaunchedEffect(FeedRefresh.counter.value) {
         if (FeedRefresh.counter.value > 0) {
             if (isLoading) return@LaunchedEffect
-            items.clear()
             nextPageToken = null
-            useSearch = false
-scope.launch { pagerState.scrollToPage(0) }
+            searchQuery = null
+            useSearch = true
             loadMore()
         }
     }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            if (page >= items.size - 2 && !isLoading) {
+        snapshotFlow { Triple(pagerState.currentPage, items.size, isLoading) }.collect { (page, count, loading) ->
+            items.getOrNull(page)?.let { current ->
+                seenIds.value.add(current.videoId)
+                prefs.edit().putStringSet("seenIds", seenIds.value.toSet()).apply()
+            }
+            if (page >= count - 2) {
+                if (loading || !autoLoadAllowed) return@collect
                 loadMore()
             }
         }
@@ -247,9 +254,9 @@ scope.launch { pagerState.scrollToPage(0) }
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        if (items.isEmpty() && errorMessage != null) {
+if (items.isEmpty() && !isLoading) {
             Text(
-                text = errorMessage!!,
+                text = errorMessage ?: "Keine neuen passenden Videos gefunden. Bitte erneut aktualisieren.",
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
