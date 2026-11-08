@@ -102,7 +102,7 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
             )
             val q = searchQuery ?: queries.random().also { searchQuery = it }
             buildString {
-                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=date&relevanceLanguage=de&maxResults=25&q=")
+                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=relevance&relevanceLanguage=de&maxResults=25&q=")
                 append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt -mashup", "UTF-8"))
                 if (token != null) append("&pageToken=$token")
                 append("&key=$apiKey")
@@ -164,61 +164,90 @@ conn.readTimeout = 15000
         isLoading = true
         autoLoadAllowed = false
         errorMessage = null
+
         scope.launch {
+            val initialCount = items.size
+
+            fun checkedJson(response: Pair<Int, String>): JSONObject {
+                if (response.first != 200) {
+                    val reason = runCatching {
+                        val error = JSONObject(response.second)
+                            .optJSONObject("error")
+                        error?.optJSONArray("errors")
+                            ?.optJSONObject(0)
+                            ?.optString("reason")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: error?.optString("message")
+                    }.getOrNull()
+
+                    throw java.io.IOException(
+                        "YouTube HTTP ${response.first}: ${reason ?: "Anfrage fehlgeschlagen"}"
+                    )
+                }
+                return JSONObject(response.second)
+            }
+
             try {
-                var guard = 0
-                while (guard < 3) {
-                    guard++
-val requestUsesSearch = useSearch
+                var attempts = 0
+                while (attempts < 8 && items.size - initialCount < 6) {
+                    attempts++
+                    val requestUsesSearch = useSearch
                     val url = buildUrl(nextPageToken)
-                    val response = withContext(Dispatchers.IO) { fetchJson(url) }
-                    if (response.first != 200) {
-                        if (keyIndex < apiKeys.size - 1) { keyIndex++; apiKey = apiKeys[keyIndex]; continue }
-errorMessage = "API Key unavailable"
-                        break
+                    val response = withContext(Dispatchers.IO) {
+                        fetchJson(url)
                     }
-                    val json = JSONObject(response.second)
-                    val token = json.optString("nextPageToken", "")
-                    nextPageToken = if (token.isNotEmpty()) token else null
+                    val json = checkedJson(response)
+                    val followingToken = json.optString("nextPageToken", "")
+                        .takeIf { it.isNotBlank() }
 
-                    var added = 0
                     if (!requestUsesSearch) {
-                        added = addFromVideosResponse(json)
+                        addFromVideosResponse(json)
                     } else {
-                        val arr = json.getJSONArray("items")
+                        val results = json.getJSONArray("items")
                         val ids = mutableListOf<String>()
-                        for (i in 0 until arr.length()) {
-                            val id = arr.getJSONObject(i).getJSONObject("id").getString("videoId")
-                            if (!seenIds.value.contains(id)) ids.add(id)
+
+                        for (i in 0 until results.length()) {
+                            val id = results.optJSONObject(i)
+                                ?.optJSONObject("id")
+                                ?.optString("videoId", "")
+                                .orEmpty()
+
+                            if (id.isBlank()) continue
+                            if (seenIds.value.contains(id)) continue
+                            if (items.any { it.videoId == id }) continue
+                            ids.add(id)
                         }
+
                         if (ids.isNotEmpty()) {
-                            val detailsUrl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.joinToString(",")}&key=$apiKey"
-                            val details = withContext(Dispatchers.IO) { fetchJson(detailsUrl) }
-                            if (details.first == 200) {
-                                added = addFromVideosResponse(JSONObject(details.second))
+                            val detailsUrl =
+                                "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.distinct().joinToString(",")}&key=$apiKey"
+
+                            val details = withContext(Dispatchers.IO) {
+                                fetchJson(detailsUrl)
                             }
+                            addFromVideosResponse(checkedJson(details))
                         }
                     }
 
-                    if (added > 0) autoLoadAllowed = true
-                    if (added >= 2) break
-                    if (nextPageToken == null) {
-                        if (!useSearch) {
-                            useSearch = true
-                            nextPageToken = null
-                            continue
-                        } else {
-                            break
-                        }
+                    nextPageToken = followingToken
+                    if (followingToken == null) {
+                        useSearch = true
+                        searchQuery = null
                     }
                 }
-            } catch (e: java.net.UnknownHostException) {
-                errorMessage = "Fehler: ${e.message}"
-            } catch (e: java.io.IOException) {
-                errorMessage = "Fehler: ${e.message}"
+
+                if (items.size == initialCount) {
+                    errorMessage =
+                        "Keine neuen passenden Videos in diesem Suchlauf gefunden. Bitte erneut aktualisieren."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMessage = "Fehler: ${e.message}"
+                errorMessage =
+                    "Fehler: ${e.message ?: e.javaClass.simpleName}"
             } finally {
+                autoLoadAllowed =
+                    items.size > initialCount && errorMessage == null
                 isLoading = false
             }
         }
