@@ -22,7 +22,9 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
@@ -47,10 +49,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tobigoatai.ui.music.MusicScreen
 import com.tobigoatai.ui.music.YouTubePlayerBridge
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -79,6 +83,7 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     var autoLoadAllowed by remember { mutableStateOf(true) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showMusicSearch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { items.size })
 
@@ -257,6 +262,7 @@ autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
     LaunchedEffect(YouTubePlayerBridge.requestedVideoId.value) {
         val videoId = YouTubePlayerBridge.requestedVideoId.value ?: return@LaunchedEffect
         YouTubePlayerBridge.requestedVideoId.value = null
+        showMusicSearch = false
         val existingIndex = items.indexOfFirst { it.videoId == videoId }
         if (existingIndex >= 0) {
             pagerState.scrollToPage(existingIndex)
@@ -306,6 +312,26 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
             if (page >= count - 2) {
                 if (loading || !autoLoadAllowed) return@collect
                 loadMore()
+            }
+        }
+    }
+
+    if (showMusicSearch) {
+        Dialog(onDismissRequest = { showMusicSearch = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
+                MusicScreen()
+                IconButton(
+                    onClick = { showMusicSearch = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Schließen", tint = Color.White)
+                }
             }
         }
     }
@@ -436,6 +462,19 @@ if (items.isEmpty() && !isLoading) {
                                     )
                                 }
                         )
+
+                        IconButton(
+                            onClick = { showMusicSearch = true },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 48.dp, end = 16.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "Suche",
+                                tint = Color.White
+                            )
+                        }
 
                         // Herz-Pop in der Mitte
                         if (showHeart) {
