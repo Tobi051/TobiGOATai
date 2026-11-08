@@ -154,6 +154,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     fetchYouTube(q)
                 } catch (e: Exception) {
+_uiState.value = _uiState.value.copy(error = "YouTube-Suche fehlgeschlagen: " + (e.message ?: e.javaClass.simpleName))
                     emptyList()
                 }
             }
@@ -175,7 +176,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(
                 results = finalSongs,
                 isSearching = false,
-                error = if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
+                error = _uiState.value.error ?: if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
             )
         }
     }
