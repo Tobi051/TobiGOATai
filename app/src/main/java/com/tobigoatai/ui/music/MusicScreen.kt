@@ -169,7 +169,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
         if (state.queue.isNotEmpty()) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
             ) {
                 Button(onClick = viewModel::playPrevious) { Text("◀") }
                 Button(onClick = viewModel::togglePlayPause) {

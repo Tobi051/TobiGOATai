@@ -194,7 +194,7 @@ conn.readTimeout = 15000
 
             try {
                 var attempts = 0
-                while (attempts < 8 && items.size - initialCount < 6) {
+                while (attempts < 2 && items.size - initialCount < 6) {
                     attempts++
                     val requestUsesSearch = useSearch
 val beforeCount = items.size
