@@ -2,6 +2,7 @@ package com.tobigoatai.ui.music
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -38,7 +39,7 @@ if (searchOnly) { SearchTab(state, viewModel); return }
 
 @Composable
 fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = state.query,
