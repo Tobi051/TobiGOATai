@@ -52,13 +52,7 @@ fun MainNav(viewModel: ChatViewModel) {
 
                     NavigationBarItem(
                         selected = selected == "MUSIC",
-                        onClick = {
-                            if (selected == "MUSIC") {
-                                FeedRefresh.counter.value++
-                            } else {
-                                musicViewModel.openSongSearch()
-                            }
-                        },
+                        onClick = { viewModel.setTab("MUSIC") },
                         icon = {
                             Box {
                                 Icon(
