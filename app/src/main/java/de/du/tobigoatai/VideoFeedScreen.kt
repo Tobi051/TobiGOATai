@@ -162,7 +162,6 @@ conn.readTimeout = 15000
     fun loadMore() {
         if (isLoading) return
         isLoading = true
-        autoLoadAllowed = false
         errorMessage = null
 
         scope.launch {
@@ -246,9 +245,10 @@ conn.readTimeout = 15000
                 errorMessage =
                     "Fehler: ${e.message ?: e.javaClass.simpleName}"
             } finally {
-                autoLoadAllowed =
-                    items.size > initialCount && errorMessage == null
+                if (items.size > initialCount) FeedRefresh.emptyRetryCount = 0 else FeedRefresh.emptyRetryCount++
+                autoLoadAllowed = errorMessage == null autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3 FeedRefresh.emptyRetryCount < 3
                 isLoading = false
+                if (FeedRefresh.pendingRefresh.value) { FeedRefresh.pendingRefresh.value = false; nextPageToken = null; searchQuery = null; useSearch = true; loadMore() }
             }
         }
     }
@@ -256,8 +256,8 @@ conn.readTimeout = 15000
     LaunchedEffect(Unit) { loadMore() }
 
     LaunchedEffect(FeedRefresh.counter.value) {
-        if (FeedRefresh.counter.value > 0) {
-            if (isLoading) return@LaunchedEffect
+        if (FeedRefresh.counter.value > 0) { FeedRefresh.emptyRetryCount = 0
+            if (isLoading) { FeedRefresh.pendingRefresh.value = true; return@LaunchedEffect }
             nextPageToken = null
             searchQuery = null
             useSearch = true
