@@ -65,7 +65,7 @@ data class VideoItem(
 
 @Composable
 fun VideoFeedScreen() {
-    val apiKey = "AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk"
+val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do", "AIzaSyCAvs_39tLdQxISIvilC7CzZls02TSd5Yc", "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"); var keyIndex = 0; var apiKey = apiKeys[keyIndex]
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
     remember { SafeSearchStore.init(context); true }
@@ -168,7 +168,8 @@ fun VideoFeedScreen() {
                     val url = buildUrl(nextPageToken)
                     val response = withContext(Dispatchers.IO) { fetchJson(url) }
                     if (response.first != 200) {
-                        errorMessage = "API Key unavailable"
+                        if (keyIndex < apiKeys.size - 1) { keyIndex++; apiKey = apiKeys[keyIndex]; continue }
+errorMessage = "API Key unavailable"
                         break
                     }
                     val json = JSONObject(response.second)
