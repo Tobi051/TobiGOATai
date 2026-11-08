@@ -110,6 +110,8 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
 
     fun fetchJson(url: String): Pair<Int, String> {
         val conn = URL(url).openConnection() as HttpURLConnection
+conn.connectTimeout = 15000
+conn.readTimeout = 15000
         conn.connect()
         val code = conn.responseCode
         val stream = if (code == 200) conn.inputStream else conn.errorStream
@@ -226,6 +228,7 @@ errorMessage = "API Key unavailable"
             nextPageToken = null
             useSearch = false
 scope.launch { pagerState.scrollToPage(0) }
+isLoading = false
             loadMore()
         }
     }
