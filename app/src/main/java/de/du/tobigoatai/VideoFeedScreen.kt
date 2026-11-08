@@ -197,6 +197,7 @@ conn.readTimeout = 15000
                 while (attempts < 8 && items.size - initialCount < 6) {
                     attempts++
                     val requestUsesSearch = useSearch
+val beforeCount = items.size
                     val url = buildUrl(nextPageToken)
                     val response = withContext(Dispatchers.IO) {
                         fetchJson(url)
@@ -234,6 +235,7 @@ conn.readTimeout = 15000
                         }
                     }
 
+if (requestUsesSearch && items.size == beforeCount) searchQuery = null
                     nextPageToken = followingToken
                     if (followingToken == null) {
                         useSearch = true
