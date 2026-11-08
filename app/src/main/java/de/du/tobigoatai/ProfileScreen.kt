@@ -1,4 +1,5 @@
 package de.du.tobigoatai
+import androidx.compose.runtime.*
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ProfileScreen(viewModel: ChatViewModel) {
+fun LikedVideosProfileScreen(viewModel: ChatViewModel) {
     val liked = LikedVideosStore.likedIds.value
 
     Column(
@@ -82,6 +83,37 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(viewModel: ChatViewModel) {
+    val musicViewModel: com.tobigoatai.ui.music.MusicViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    val musicState by musicViewModel.uiState.collectAsState()
+    var selectedTab by remember { mutableStateOf(0) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        androidx.compose.material3.TabRow(selectedTabIndex = selectedTab) {
+            listOf("Gelikte Videos", "Bibliothek", "Playlists")
+                .forEachIndexed { index, title ->
+                    androidx.compose.material3.Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text(title) }
+                    )
+                }
+        }
+
+        when (selectedTab) {
+            0 -> LikedVideosProfileScreen(viewModel)
+            1 -> com.tobigoatai.ui.music.LibraryTab(
+                musicState, musicViewModel
+            )
+            2 -> com.tobigoatai.ui.music.PlaylistsTab(
+                musicState, musicViewModel
+            )
         }
     }
 }

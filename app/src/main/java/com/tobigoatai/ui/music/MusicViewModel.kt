@@ -287,7 +287,7 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
     }
 
     fun play(song: SearchResult) {
-        if (song.source == "YouTube") {
+        if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false)
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
             return
         }

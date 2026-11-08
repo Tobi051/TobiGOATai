@@ -259,8 +259,8 @@ autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
         }
     }
 
-    LaunchedEffect(YouTubePlayerBridge.requestedVideoId.value) {
-        val videoId = YouTubePlayerBridge.requestedVideoId.value ?: return@LaunchedEffect
+    LaunchedEffect(Unit) { snapshotFlow { YouTubePlayerBridge.requestedVideoId.value }.collect { requestedId ->
+        val videoId = requestedId ?: return@collect
         YouTubePlayerBridge.requestedVideoId.value = null
         showMusicSearch = false
         val existingIndex = items.indexOfFirst { it.videoId == videoId }
@@ -291,7 +291,7 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
         }
     }
 
-    LaunchedEffect(Unit) { loadMore() }
+    } ; LaunchedEffect(Unit) { loadMore() }
 
     LaunchedEffect(FeedRefresh.counter.value) {
         if (FeedRefresh.counter.value > 0) { FeedRefresh.emptyRetryCount = 0
@@ -317,13 +317,13 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
     }
 
     if (showMusicSearch) {
-        Dialog(onDismissRequest = { showMusicSearch = false }) {
+        Dialog(onDismissRequest = { showMusicSearch = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black)
             ) {
-                MusicScreen()
+                Column(modifier = Modifier.fillMaxSize().padding(top = 56.dp)) { MusicScreen(searchOnly = true) }
                 IconButton(
                     onClick = { showMusicSearch = false },
                     modifier = Modifier
@@ -419,7 +419,7 @@ if (items.isEmpty() && !isLoading) {
                                                         <iframe
                                                             width="100%"
                                                             height="100%"
-                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
                                                             title="YouTube video player"
                                                             referrerpolicy="strict-origin-when-cross-origin"
                                                             frameborder="0"
@@ -441,6 +441,7 @@ if (items.isEmpty() && !isLoading) {
                                             )
                                         }
                                     },
+update = { webView -> if (showMusicSearch) { webView.evaluateJavascript("""document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"pauseVideo",args:[]}), "https://www.youtube-nocookie.com");""", null) } },
                                     onRelease = { webView ->
                                         webView.stopLoading()
                                         webView.loadUrl("about:blank")

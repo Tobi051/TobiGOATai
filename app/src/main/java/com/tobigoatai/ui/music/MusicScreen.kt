@@ -1,5 +1,6 @@
 package com.tobigoatai.ui.music
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,8 +16,9 @@ import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicScreen(viewModel: MusicViewModel = viewModel()) {
+fun MusicScreen(viewModel: MusicViewModel = viewModel(), searchOnly: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
+if (searchOnly) { SearchTab(state, viewModel); return }
     var tab by remember { mutableStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -89,7 +91,7 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    modifier = Modifier.fillMaxWidth().clickable { viewModel.play(song) }.padding(vertical = 8.dp)
                 ) {
                     AsyncImage(
                         model = song.thumbnail,
