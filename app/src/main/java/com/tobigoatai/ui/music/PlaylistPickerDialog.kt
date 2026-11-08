@@ -1,4 +1,5 @@
 package com.tobigoatai.ui.music
+import com.tobigoatai.data.Playlist
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
