@@ -185,7 +185,7 @@ _uiState.value = _uiState.value.copy(error = "YouTube-Suche fehlgeschlagen: " + 
         return withContext(Dispatchers.IO) {
             val encoded = URLEncoder.encode(q, "UTF-8")
 val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&q=$encoded&key=$youtubeApiKey"
-            val json = URL(url).openStream().bufferedReader().readText()
+            val conn = URL(url).openConnection() as java.net.HttpURLConnection; conn.connectTimeout = 15000; conn.readTimeout = 15000; conn.connect(); val code = conn.responseCode; val json = if (code == 200) conn.inputStream.bufferedReader().readText() else conn.errorStream?.bufferedReader()?.readText() ?: ""; if (code != 200) throw RuntimeException("YouTube HTTP " + code + ": " + json)
             val response = gson.fromJson(json, YouTubeSearchResponse::class.java)
             response.items?.map { item ->
                 val videoId = item.id?.videoId ?: ""
@@ -211,7 +211,7 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
                 url += "&only_downloadable=true"
             }
 
-            val json = URL(url).openStream().bufferedReader().readText()
+            val conn = URL(url).openConnection() as java.net.HttpURLConnection; conn.connectTimeout = 15000; conn.readTimeout = 15000; conn.connect(); val code = conn.responseCode; val json = if (code == 200) conn.inputStream.bufferedReader().readText() else conn.errorStream?.bufferedReader()?.readText() ?: ""; if (code != 200) throw RuntimeException("YouTube HTTP " + code + ": " + json)
             val response = gson.fromJson(json, AudiusSearchResponse::class.java)
 
             response.data?.map { track ->
