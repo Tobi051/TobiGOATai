@@ -209,11 +209,11 @@ errorMessage = "API Key unavailable"
                     }
                 }
             } catch (e: java.net.UnknownHostException) {
-                errorMessage = "No Internet Connection"
+                errorMessage = "Fehler: ${e.message}"
             } catch (e: java.io.IOException) {
-                errorMessage = "No Internet Connection"
+                errorMessage = "Fehler: ${e.message}"
             } catch (e: Exception) {
-                errorMessage = "API Key unavailable"
+                errorMessage = "Fehler: ${e.message}"
             } finally {
                 isLoading = false
             }
