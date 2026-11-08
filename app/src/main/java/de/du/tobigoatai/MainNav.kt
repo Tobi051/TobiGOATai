@@ -36,6 +36,9 @@ fun MainNav(viewModel: ChatViewModel) {
                     viewModel = musicViewModel,
                     onOpenMusic = {
                         viewModel.setTab("MUSIC")
+                    },
+                    onOpenSongSearch = {
+                        viewModel.setTab("MUSIC")
                     }
                 )
 
