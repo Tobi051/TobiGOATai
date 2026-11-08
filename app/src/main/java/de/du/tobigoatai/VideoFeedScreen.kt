@@ -167,6 +167,7 @@ conn.readTimeout = 15000
                 var guard = 0
                 while (guard < 3) {
                     guard++
+val requestUsesSearch = useSearch
                     val url = buildUrl(nextPageToken)
                     val response = withContext(Dispatchers.IO) { fetchJson(url) }
                     if (response.first != 200) {
@@ -179,7 +180,7 @@ errorMessage = "API Key unavailable"
                     nextPageToken = if (token.isNotEmpty()) token else null
 
                     var added = 0
-                    if (!useSearch) {
+                    if (!requestUsesSearch) {
                         added = addFromVideosResponse(json)
                     } else {
                         val arr = json.getJSONArray("items")
@@ -224,11 +225,11 @@ errorMessage = "API Key unavailable"
 
     LaunchedEffect(FeedRefresh.counter.value) {
         if (FeedRefresh.counter.value > 0) {
+            if (isLoading) return@LaunchedEffect
             items.clear()
             nextPageToken = null
             useSearch = false
 scope.launch { pagerState.scrollToPage(0) }
-isLoading = false
             loadMore()
         }
     }
