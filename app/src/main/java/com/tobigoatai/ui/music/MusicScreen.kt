@@ -60,6 +60,21 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 
         Spacer(Modifier.height(8.dp))
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.videoOnly,
+                onClick = viewModel::toggleVideoOnly,
+                label = { Text("Videos") }
+            )
+            FilterChip(
+                selected = state.musicOnly,
+                onClick = viewModel::toggleMusicOnly,
+                label = { Text("Musik") }
+            )
+        )
+
+        Spacer(Modifier.height(8.dp))
+
         if (state.isSearching) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         }

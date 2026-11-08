@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tobigoatai.ui.music.YouTubePlayerBridge
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -249,6 +250,37 @@ conn.readTimeout = 15000
 autoLoadAllowed = errorMessage == null && FeedRefresh.emptyRetryCount < 3
                 isLoading = false
                 if (FeedRefresh.pendingRefresh.value) { FeedRefresh.pendingRefresh.value = false; nextPageToken = null; searchQuery = null; useSearch = true; loadMore() }
+            }
+        }
+    }
+
+    LaunchedEffect(YouTubePlayerBridge.requestedVideoId.value) {
+        val videoId = YouTubePlayerBridge.requestedVideoId.value ?: return@LaunchedEffect
+        YouTubePlayerBridge.requestedVideoId.value = null
+        val existingIndex = items.indexOfFirst { it.videoId == videoId }
+        if (existingIndex >= 0) {
+            pagerState.scrollToItem(existingIndex)
+        } else {
+            val response = withContext(Dispatchers.IO) {
+                fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics\    LaunchedEffect(Unit) { loadMore() }id=$videoId\    LaunchedEffect(Unit) { loadMore() }key=$apiKey")
+            }
+            if (response.first == 200) {
+                val json = JSONObject(response.second)
+                val video = json.optJSONArray("items")?.optJSONObject(0)
+                if (video != null) {
+                    val snippet = video.optJSONObject("snippet")
+                    val stats = video.optJSONObject("statistics")
+                    items.add(
+                        0,
+                        VideoItem(
+                            videoId = videoId,
+                            artist = snippet?.optString("channelTitle", "YouTube") ?: "YouTube",
+                            releaseDate = snippet?.optString("publishedAt", "")?.take(10) ?: "",
+                            views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
+                        )
+                    )
+                    pagerState.scrollToItem(0)
+                }
             }
         }
     }

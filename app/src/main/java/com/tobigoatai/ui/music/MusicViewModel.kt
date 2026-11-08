@@ -30,7 +30,8 @@ data class SearchResult(
     val audioUrl: String? = null,
     val downloadUrl: String? = null,
     val isDownloadable: Boolean = false,
-    val source: String = "Audius"
+    val source: String = "Audius",
+    val youtubeVideoId: String? = null
 )
 
 data class MusicUiState(
@@ -50,7 +51,9 @@ data class MusicUiState(
     val isDownloadingId: String? = null,
     val downloadedIds: Set<String> = emptySet(),
     val downloadedSongs: List<SavedSong> = emptyList(),
-    val onlyDownloadable: Boolean = false
+    val onlyDownloadable: Boolean = false,
+    val videoOnly: Boolean = false,
+    val musicOnly: Boolean = false
 )
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -62,6 +65,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val gson = Gson()
     private val audiusApi = "https://api.audius.co/v1"
     private val jamendoClientId = "664e228b"
+    private val youtubeApiKey = "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"
     private val musicDir = File(application.filesDir, "music").apply { mkdirs() }
     private val downloadsFile = File(application.filesDir, "downloads.json")
 
@@ -137,12 +141,28 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 emptyList()
             }
 
-            val combined = audiusSongs + jamendoSongs
+            val youTubeSongs = if (_uiState.value.musicOnly) {
+                emptyList()
+            } else {
+                try {
+                    fetchYouTube(q)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+
+            val combined = audiusSongs + jamendoSongs + youTubeSongs
+
+            val filtered = when {
+                _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" }
+                _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" }
+                else -> combined
+            }
 
             val finalSongs = if (_uiState.value.onlyDownloadable) {
-                combined.filter { it.isDownloadable }
+                filtered.filter { it.isDownloadable }
             } else {
-                combined
+                filtered
             }
 
             _uiState.value = _uiState.value.copy(
@@ -150,6 +170,27 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 isSearching = false,
                 error = if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
             )
+        }
+    }
+
+    private suspend fun fetchYouTube(q: String): List<SearchResult> {
+        return withContext(Dispatchers.IO) {
+            val encoded = URLEncoder.encode(q, "UTF-8")
+val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&q=$encoded&key=$youtubeApiKey"
+            val json = URL(url).openStream().bufferedReader().readText()
+            val response = gson.fromJson(json, YouTubeSearchResponse::class.java)
+            response.items?.map { item ->
+                val videoId = item.id?.videoId ?: ""
+                SearchResult(
+                    id = "youtube_$videoId",
+                    title = item.snippet?.title ?: "Unbekannter Titel",
+                    artist = item.snippet?.channelTitle ?: "YouTube",
+                    thumbnail = item.snippet?.thumbnails?.high?.url,
+                    audioUrl = null,
+                    source = "YouTube",
+                    youtubeVideoId = videoId
+                )
+            }?.filter { it.youtubeVideoId?.isNotBlank() == true } ?: emptyList()
         }
     }
 
@@ -210,6 +251,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleVideoOnly() {
+        val newState = !_uiState.value.videoOnly
+        _uiState.value = _uiState.value.copy(
+            videoOnly = newState,
+            musicOnly = if (newState) false else _uiState.value.musicOnly
+        )
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
+    fun toggleMusicOnly() {
+        val newState = !_uiState.value.musicOnly
+        _uiState.value = _uiState.value.copy(
+            musicOnly = newState,
+            videoOnly = if (newState) false else _uiState.value.videoOnly
+        )
+        if (_uiState.value.query.isNotBlank()) search()
+    }
+
     fun toggleOnlyDownloadable() {
         _uiState.value = _uiState.value.copy(
             onlyDownloadable = !_uiState.value.onlyDownloadable
@@ -221,6 +280,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun play(song: SearchResult) {
+        if (song.source == "YouTube") {
+            YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
+            return
+        }
         val results = _uiState.value.results
         var queue = results
         var index = queue.indexOfFirst { it.id == song.id }
