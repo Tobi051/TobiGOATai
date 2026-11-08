@@ -131,6 +131,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun search() {
         val q = _uiState.value.query.trim()
+
+        val previousYouTubeResults = _uiState.value.results.filter { it.source == "YouTube" }
+        var youtubeError: String? = null
         if (q.isEmpty()) return
 
         viewModelScope.launch {
@@ -154,8 +157,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     fetchYouTube(q)
                 } catch (e: Exception) {
-_uiState.value = _uiState.value.copy(error = "YouTube-Suche fehlgeschlagen: " + (e.message ?: e.javaClass.simpleName))
-                    emptyList()
+                    youtubeError = "YouTube-Suche vorübergehend nicht verfügbar. Bereits geladene Videos bleiben erhalten."
+                    previousYouTubeResults
                 }
             }
 
@@ -176,7 +179,7 @@ _uiState.value = _uiState.value.copy(error = "YouTube-Suche fehlgeschlagen: " + 
             _uiState.value = _uiState.value.copy(
                 results = finalSongs,
                 isSearching = false,
-                error = _uiState.value.error ?: if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
+                error = youtubeError ?: if (finalSongs.isEmpty()) "Keine Songs gefunden" else null
             )
         }
     }
