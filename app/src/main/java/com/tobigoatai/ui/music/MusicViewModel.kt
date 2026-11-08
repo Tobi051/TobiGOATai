@@ -1,4 +1,7 @@
 package com.tobigoatai.ui.music
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 import android.app.Application
 import android.net.Uri
@@ -64,6 +67,17 @@ data class MusicUiState(
 )
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _showSongSearch = MutableStateFlow(false)
+    val showSongSearch: StateFlow<Boolean> = _showSongSearch.asStateFlow()
+
+    fun openSongSearch() {
+        _showSongSearch.value = true
+    }
+
+    fun closeSongSearch() {
+        _showSongSearch.value = false
+    }
 
     private val exoPlayer = ExoPlayer.Builder(application).build()
     private val _uiState = MutableStateFlow(MusicUiState())
