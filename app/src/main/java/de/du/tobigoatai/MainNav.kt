@@ -35,10 +35,10 @@ fun MainNav(viewModel: ChatViewModel) {
                 MiniMusicPlayer(
                     viewModel = musicViewModel,
                     onOpenMusic = {
-                        viewModel.setTab("MUSIC")
+                        musicViewModel.openSongSearch()
                     },
                     onOpenSongSearch = {
-                        viewModel.setTab("MUSIC")
+                        musicViewModel.openSongSearch()
                     }
                 )
 
@@ -56,7 +56,7 @@ fun MainNav(viewModel: ChatViewModel) {
                             if (selected == "MUSIC") {
                                 FeedRefresh.counter.value++
                             } else {
-                                viewModel.setTab("MUSIC")
+                                musicViewModel.openSongSearch()
                             }
                         },
                         icon = {
