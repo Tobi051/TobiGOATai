@@ -35,8 +35,8 @@ fun MainNav(viewModel: ChatViewModel) {
                 MiniMusicPlayer(
                     viewModel = musicViewModel,
                     onOpenMusic = {
-                        musicViewModel.openSongSearch()
-                    },
+                        viewModel.setTab("MUSIC")
+                    }
                     onOpenSongSearch = {
                         musicViewModel.openSongSearch()
                     }
