@@ -41,8 +41,6 @@ fun MainNav(viewModel: ChatViewModel) {
                         musicViewModel.openSongSearch()
                     }
                 )
-                    }
-                )
 
                 NavigationBar {
                     NavigationBarItem(
