@@ -1,39 +1,20 @@
 package com.tobigoatai.ui.music
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -47,6 +28,19 @@ fun MiniMusicPlayer(
     val state by viewModel.uiState.collectAsState()
     val currentSong = state.queue.getOrNull(state.queueIndex) ?: return
     var showPlaylistPicker by remember { mutableStateOf(false) }
+    var recordAngle by remember(currentSong.id) { mutableStateOf(0f) }
+
+    LaunchedEffect(currentSong.id, state.isPlaying) {
+        if (state.isPlaying) {
+            var previousFrame = withFrameNanos { it }
+            while (true) {
+                val frame = withFrameNanos { it }
+                val seconds = (frame - previousFrame) / 1_000_000_000f
+                recordAngle = (recordAngle + seconds * 30f) % 360f
+                previousFrame = frame
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -55,40 +49,37 @@ fun MiniMusicPlayer(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
                 .clickable { onOpenMusic() }
-                .padding(horizontal = 4.dp)
         ) {
             IconButton(onClick = viewModel::togglePlayPause) {
                 Icon(
-                    imageVector = if (state.isPlaying) {
-                        Icons.Filled.Pause
-                    } else {
-                        Icons.Filled.PlayArrow
-                    },
+                    if (state.isPlaying) Icons.Filled.Pause
+                    else Icons.Filled.PlayArrow,
                     contentDescription = "Play oder Pause"
                 )
             }
 
             IconButton(onClick = viewModel::playPrevious) {
                 Icon(
-                    imageVector = Icons.Filled.SkipPrevious,
+                    Icons.Filled.SkipPrevious,
                     contentDescription = "Zurück"
                 )
             }
 
             IconButton(onClick = viewModel::playNext) {
                 Icon(
-                    imageVector = Icons.Filled.SkipNext,
-                    contentDescription = "Vorspulen"
+                    Icons.Filled.SkipNext,
+                    contentDescription = "Nächster Song"
                 )
             }
 
             IconButton(onClick = viewModel::toggleShuffle) {
                 Icon(
-                    imageVector = Icons.Filled.Shuffle,
+                    Icons.Filled.Shuffle,
                     contentDescription = "Shuffle",
                     tint = if (state.shuffle) {
                         MaterialTheme.colorScheme.primary
@@ -98,35 +89,13 @@ fun MiniMusicPlayer(
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 4.dp, end = 8.dp)
-            ) {
-                Text(
-                    text = currentSong.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = currentSong.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
             IconButton(onClick = { viewModel.toggleLike(currentSong) }) {
-                val isLiked = state.likedSongs.any { it.id == currentSong.id }
-
+                val isLiked = state.likedSongs.any {
+                    it.id == currentSong.id
+                }
                 Icon(
-                    imageVector = if (isLiked) {
-                        Icons.Filled.Favorite
-                    } else {
-                        Icons.Filled.FavoriteBorder
-                    },
+                    if (isLiked) Icons.Filled.Favorite
+                    else Icons.Filled.FavoriteBorder,
                     contentDescription = "Song liken",
                     tint = if (isLiked) {
                         MaterialTheme.colorScheme.primary
@@ -138,69 +107,139 @@ fun MiniMusicPlayer(
 
             IconButton(onClick = { showPlaylistPicker = true }) {
                 Icon(
-                    imageVector = Icons.Filled.Add,
+                    Icons.Filled.Add,
                     contentDescription = "Zur Playlist hinzufügen"
                 )
             }
 
-            IconButton(onClick = onOpenSongSearch) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "Songs suchen"
-                )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable { onOpenMusic() }
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .graphicsLayer { rotationZ = recordAngle }
+                        .clip(CircleShape)
+                        .background(Color(0xFF171717))
+                        .border(1.dp, Color.DarkGray, CircleShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .border(1.dp, Color(0xFF454545), CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .border(1.dp, Color(0xFF454545), CircleShape)
+                    )
+                    AsyncImage(
+                        model = currentSong.thumbnail,
+                        contentDescription = "Cover des laufenden Songs",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(25.dp)
+                            .clip(CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black)
+                            .border(1.dp, Color.LightGray, CircleShape)
+                    )
+                }
             }
         }
 
-        Slider(
-            value = state.positionMs.toFloat(),
-            onValueChange = {
-                viewModel.seekToFraction(
-                    it / state.durationMs.toFloat().coerceAtLeast(1f)
-                )
-            },
-            valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(64.dp)
                 .padding(horizontal = 8.dp),
-            colors = SliderDefaults.colors(
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = currentSong.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = currentSong.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Slider(
+                value = state.positionMs.toFloat().coerceIn(
+                    0f,
+                    state.durationMs.toFloat().coerceAtLeast(1f)
+                ),
+                onValueChange = {
+                    viewModel.seekToFraction(
+                        it / state.durationMs.toFloat().coerceAtLeast(1f)
+                    )
+                },
+                valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = 0.8f
+                    ),
+                    activeTrackColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = 0.22f
+                    ),
+                    inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = 0.06f
+                    )
+                )
             )
-        )
+        }
     }
 
     if (showPlaylistPicker) {
         AlertDialog(
             onDismissRequest = { showPlaylistPicker = false },
-            title = {
-                Text("Zur Playlist hinzufügen")
-            },
+            title = { Text("Zur Playlist hinzufügen") },
             text = {
                 Column {
                     if (state.playlists.isEmpty()) {
                         Text("Noch keine Playlists vorhanden.")
                     }
-
                     state.playlists.forEach { (playlistName, songs) ->
-                        val alreadyAdded = songs.any { it.id == currentSong.id }
-
+                        val alreadyAdded = songs.any {
+                            it.id == currentSong.id
+                        }
                         TextButton(
                             onClick = {
                                 if (!alreadyAdded) {
-                                    viewModel.addToPlaylist(playlistName, currentSong)
+                                    viewModel.addToPlaylist(
+                                        playlistName,
+                                        currentSong
+                                    )
                                 }
-
                                 showPlaylistPicker = false
                             }
                         ) {
                             Text(playlistName)
-
                             Icon(
-                                imageVector = if (alreadyAdded) {
-                                    Icons.Filled.Check
-                                } else {
-                                    Icons.Filled.Add
-                                },
+                                if (alreadyAdded) Icons.Filled.Check
+                                else Icons.Filled.Add,
                                 contentDescription = if (alreadyAdded) {
                                     "Bereits hinzugefügt"
                                 } else {
