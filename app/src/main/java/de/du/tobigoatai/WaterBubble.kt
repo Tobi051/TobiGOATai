@@ -150,7 +150,7 @@ private fun FallbackWaterBubble(modifier: Modifier) {
             topLeft = Offset(inset, inset),
             size = bubbleSize,
             cornerRadius = corner,
-            style = Stroke(width = 0.8.dpToPx(density))
+            style = Stroke(width = 0.8f.dpToPx(density))
         )
     }
 }
