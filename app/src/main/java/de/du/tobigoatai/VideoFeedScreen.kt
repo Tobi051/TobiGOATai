@@ -1,4 +1,5 @@
 package de.du.tobigoatai
+import androidx.compose.ui.zIndex
 
 import android.content.Context
 import android.webkit.WebChromeClient
@@ -346,6 +347,19 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
             .fillMaxSize()
             .background(Color.Black)
     ) {
+                        IconButton(
+                            onClick = { showMusicSearch = true },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .zIndex(10f)
+                                .padding(top = 48.dp, end = 16.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "Suche",
+                                tint = Color.White
+                            )
+                        }
 if (items.isEmpty() && !isLoading) {
             Text(
                 text = errorMessage ?: "Keine neuen passenden Videos gefunden. Bitte erneut aktualisieren.",
@@ -475,18 +489,6 @@ update = { webView ->
                                 }
                         )
 
-                        IconButton(
-                            onClick = { showMusicSearch = true },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 48.dp, end = 16.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = "Suche",
-                                tint = Color.White
-                            )
-                        }
 
                         // Herz-Pop in der Mitte
                         if (showHeart) {
