@@ -21,7 +21,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: APK kurz speichern
-        if: github.run_number % 5 != 0
+        if: ${{ github.run_number % 5 != 0 }}
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-${{ github.run_number }}
@@ -29,7 +29,7 @@ jobs:
           retention-days: 1
 
       - name: APK 30 Tage speichern
-        if: github.run_number % 5 == 0
+        if: ${{ github.run_number % 5 == 0 }}
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-${{ github.run_number }}
