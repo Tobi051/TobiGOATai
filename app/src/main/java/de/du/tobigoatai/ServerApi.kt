@@ -75,6 +75,44 @@ object ServerApi {
         return extractAnswer(response)
     }
 
+    fun getProfile(token: String): JSONObject {
+        val url = URL(baseUrl + "/api/me")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
+    fun updateDisplayName(token: String, displayName: String): JSONObject {
+        val url = URL(baseUrl + "/api/profile")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "PATCH"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val json = JSONObject()
+        json.put("displayName", displayName)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
     private fun parseError(response: String): String {
         return try {
             JSONObject(response).optString("error", "Unbekannter Fehler")
@@ -88,6 +126,6 @@ object ServerApi {
     }
 
     private fun extractAnswer(response: String): String {
-        return JSONObject(response).getString("answer")
+        return JSONObject(response).getString("reply")
     }
 }

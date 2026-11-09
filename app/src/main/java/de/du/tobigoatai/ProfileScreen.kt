@@ -1,6 +1,6 @@
 package de.du.tobigoatai
-import androidx.compose.runtime.*
 
+import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,16 +12,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @Composable
 fun LikedVideosProfileScreen(viewModel: ChatViewModel) {
@@ -95,10 +102,10 @@ fun ProfileScreen(viewModel: ChatViewModel) {
     var selectedTab by remember { mutableStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        androidx.compose.material3.TabRow(selectedTabIndex = selectedTab) {
-            listOf("Gelikte Videos", "Bibliothek", "Playlists")
+        TabRow(selectedTabIndex = selectedTab) {
+            listOf("Gelikte Videos", "Bibliothek", "Playlists", "Konto")
                 .forEachIndexed { index, title ->
-                    androidx.compose.material3.Tab(
+                    Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         text = { Text(title) }
@@ -114,6 +121,73 @@ fun ProfileScreen(viewModel: ChatViewModel) {
             2 -> com.tobigoatai.ui.music.PlaylistsTab(
                 musicState, musicViewModel
             )
+            3 -> AccountTab(viewModel)
+        }
+    }
+}
+
+@Composable
+fun AccountTab(viewModel: ChatViewModel) {
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<JSONObject?>(null) }
+    var newName by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        try {
+            profile = ServerApi.getProfile(viewModel.authToken)
+            newName = profile?.optString("displayName") ?: ""
+        } catch (e: Exception) {
+            message = e.message ?: "Fehler beim Laden"
+        }
+        loading = false
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Konto", style = MaterialTheme.typography.titleLarge)
+
+        if (loading) {
+            CircularProgressIndicator()
+        }
+
+        profile?.let { p ->
+            Text("E-Mail: " + p.optString("email"))
+            Text("@Name: " + (p.optJSONArray("handles")?.joinToString(", ") { it.toString() } ?: ""))
+            OutlinedTextField(
+                value = newName,
+                onValueChange = { newName = it },
+                label = { Text("Anzeigename") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        try {
+                            ServerApi.updateDisplayName(viewModel.authToken, newName)
+                            profile = ServerApi.getProfile(viewModel.authToken)
+                            message = "Anzeigename geändert"
+                        } catch (e: Exception) {
+                            message = e.message ?: "Fehler beim Speichern"
+                        }
+                        loading = false
+                    }
+                },
+                enabled = !loading
+            ) {
+                Text("Speichern")
+            }
+        }
+
+        if (message.isNotEmpty()) {
+            Text(message)
         }
     }
 }
