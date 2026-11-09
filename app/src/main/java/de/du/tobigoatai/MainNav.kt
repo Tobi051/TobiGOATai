@@ -42,49 +42,10 @@ fun MainNav(viewModel: ChatViewModel) {
                     }
                 )
 
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = selected == "AI",
-                        onClick = { viewModel.setTab("AI") },
-                        icon = { Text("AI") },
-                        label = null
-                    )
-
-                    NavigationBarItem(
-                        selected = selected == "MUSIC",
-                        onClick = { viewModel.setTab("MUSIC") },
-                        icon = {
-                            Box {
-                                Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = "Musik"
-                                )
-                            }
-                        },
-                        label = null
-                    )
-
-                    NavigationBarItem(
-                        selected = selected == "PLUS",
-                        onClick = { viewModel.setTab("PLUS") },
-                        icon = { Icon(Icons.Filled.Add, contentDescription = "Plus") },
-                        label = null
-                    )
-
-                    NavigationBarItem(
-                        selected = selected == "CHAT",
-                        onClick = { viewModel.setTab("CHAT") },
-                        icon = { Icon(Icons.Filled.Chat, contentDescription = "Chat") },
-                        label = null
-                    )
-
-                    NavigationBarItem(
-                        selected = selected == "PROFILE",
-                        onClick = { viewModel.setTab("PROFILE") },
-                        icon = { Icon(Icons.Filled.Person, contentDescription = "Profil") },
-                        label = null
-                    )
-                }
+                GlassBottomNav(
+                    selected = selected,
+                    onSelect = { viewModel.setTab(it) }
+                )
             }
         }
     ) { padding ->
