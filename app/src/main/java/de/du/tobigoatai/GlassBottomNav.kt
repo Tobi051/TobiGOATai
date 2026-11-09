@@ -81,7 +81,7 @@ fun GlassBottomNav(
         ) {
             val tabWidth = maxWidth / tabs.size
 
-            Canvas(
+            WaterBubble(
                 modifier = Modifier
                     .offset(x = tabWidth * position.value)
                     .width(tabWidth)
@@ -90,114 +90,7 @@ fun GlassBottomNav(
                         scaleX = 1f + stretch
                         scaleY = 1f - stretch * 0.55f
                     }
-            ) {
-                val w = size.width
-                val h = size.height
-                val inset = 3.dp.toPx()
-                val bounds = Size(w - inset * 2f, h - inset * 2f)
-                val corner = CornerRadius(h * 0.5f, h * 0.5f)
-                val silhouette = Path().apply {
-                    addRoundRect(
-                        androidx.compose.ui.geometry.RoundRect(
-                            left = inset,
-                            top = inset,
-                            right = w - inset,
-                            bottom = h - inset,
-                            cornerRadius = corner
-                        )
-                    )
-                }
-
-                clipPath(silhouette) {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF80898C).copy(alpha = 0.55f),
-                                Color(0xFFB8C9CD).copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.035f),
-                                Color(0xFFB0CCD0).copy(alpha = 0.22f)
-                            )
-                        )
-                    )
-
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.Transparent
-                            ),
-                            center = Offset(w * 0.27f, h * 0.06f),
-                            radius = w * 0.65f
-                        )
-                    )
-
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFC7EDF2).copy(alpha = 0.32f),
-                                Color.Transparent
-                            ),
-                            center = Offset(w * 0.78f, h * 1.03f),
-                            radius = w * 0.55f
-                        )
-                    )
-
-                    val topReflection = Path().apply {
-                        moveTo(w * 0.12f, h * 0.39f)
-                        cubicTo(
-                            w * 0.15f, h * 0.04f,
-                            w * 0.49f, h * 0.04f,
-                            w * 0.68f, h * 0.14f
-                        )
-                    }
-                    drawPath(
-                        path = topReflection,
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.12f),
-                                Color.White.copy(alpha = 0.90f),
-                                Color.White.copy(alpha = 0.04f)
-                            )
-                        ),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-
-                    val bottomReflection = Path().apply {
-                        moveTo(w * 0.36f, h * 0.88f)
-                        cubicTo(
-                            w * 0.60f, h * 0.98f,
-                            w * 0.88f, h * 0.87f,
-                            w * 0.90f, h * 0.61f
-                        )
-                    }
-                    drawPath(
-                        path = bottomReflection,
-                        color = Color(0xFFE0F7FA).copy(alpha = 0.55f),
-                        style = Stroke(width = 1.1.dp.toPx())
-                    )
-
-                    drawOval(
-                        color = Color.White.copy(alpha = 0.60f),
-                        topLeft = Offset(w * 0.23f, h * 0.14f),
-                        size = Size(w * 0.15f, h * 0.045f)
-                    )
-                }
-
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.08f),
-                            Color(0xFFD5F0F4).copy(alpha = 0.45f)
-                        )
-                    ),
-                    topLeft = Offset(inset, inset),
-                    size = bounds,
-                    cornerRadius = corner,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
+            )
 
             Row(
                 modifier = Modifier
