@@ -57,29 +57,32 @@ half4 main(float2 coord) {
     float3 halfwayA = normalize(lightA + view);
     float3 halfwayB = normalize(lightB + view);
 
-    float highlightA = pow(max(dot(normal, halfwayA), 0.0), 105.0);
-    float highlightB = pow(max(dot(normal, halfwayB), 0.0), 150.0);
+    float highlightA = pow(max(dot(normal, halfwayA), 0.0), 24.0);
+    float highlightB = pow(max(dot(normal, halfwayB), 0.0), 42.0);
 
     float facing = clamp(normal.z, 0.0, 1.0);
-    float fresnel = pow(1.0 - facing, 3.0);
+    float fresnel = pow(1.0 - facing, 2.2);
 
-    float edgeWidth = max(radius * 0.025, 0.65);
+    float edgeWidth = max(radius * 0.04, 0.85);
     float edge = exp(-abs(d + edgeWidth) / edgeWidth);
 
-    float directional = 0.22
-        + 0.78 * pow(
+    float directional = 0.40
+        + 0.60 * pow(
             max(dot(normal, normalize(float3(-0.55, -0.75, 0.20))), 0.0),
-            3.0
+            2.0
         );
 
-    // Nearly clear center; concentrated, asymmetric edge reflections.
-    float base = 0.012 + fresnel * 0.055;
-    float rim = edge * directional * 0.42;
-    float specular = highlightA * 0.72 + highlightB * 0.25;
+    float innerReflection = exp(
+        -pow((p.y / max(radius, 1.0) + 0.38) / 0.48, 2.0)
+    );
 
-    float alpha = clamp(base + rim + specular, 0.0, 0.86) * coverage;
+    float base = 0.045 + innerReflection * 0.045 + fresnel * 0.10;
+    float rim = edge * directional * 0.62;
+    float specular = highlightA * 0.48 + highlightB * 0.24;
+
+    float alpha = clamp(base + rim + specular, 0.0, 0.82) * coverage;
     float3 tint = mix(
-        float3(0.88, 0.92, 0.93),
+        float3(0.94, 0.97, 0.98),
         float3(1.0),
         clamp(specular * 2.0 + rim, 0.0, 1.0)
     );
