@@ -129,7 +129,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
 @Composable
 fun AccountTab(viewModel: ChatViewModel) {
     val scope = rememberCoroutineScope()
-val uiState by viewModel.uiState.collectAsState()
+val uiState by viewModel.state.collectAsState()
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
