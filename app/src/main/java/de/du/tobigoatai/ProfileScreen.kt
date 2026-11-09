@@ -129,6 +129,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
 @Composable
 fun AccountTab(viewModel: ChatViewModel) {
     val scope = rememberCoroutineScope()
+val uiState by viewModel.uiState.collectAsState()
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var newName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -137,7 +138,7 @@ fun AccountTab(viewModel: ChatViewModel) {
     LaunchedEffect(Unit) {
         loading = true
         try {
-            profile = ServerApi.getProfile(viewModel.authToken)
+            profile = ServerApi.getProfile((uiState.authToken ?: ""))
             newName = profile?.optString("displayName") ?: ""
         } catch (e: Exception) {
             message = e.message ?: "Fehler beim Laden"
@@ -159,7 +160,7 @@ fun AccountTab(viewModel: ChatViewModel) {
 
         profile?.let { p ->
             Text("E-Mail: " + p.optString("email"))
-            Text("@Name: " + (p.optJSONArray("handles")?.joinToString(", ") { it.toString() } ?: ""))
+            Text("@Name: " + (p.optJSONArray("handles")?.let { arr -> (0 until arr.length()).joinToString(", ") { arr.optString(it) } } ?: ""))
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it },
@@ -171,8 +172,8 @@ fun AccountTab(viewModel: ChatViewModel) {
                     scope.launch {
                         loading = true
                         try {
-                            ServerApi.updateDisplayName(viewModel.authToken, newName)
-                            profile = ServerApi.getProfile(viewModel.authToken)
+                            ServerApi.updateDisplayName((uiState.authToken ?: ""), newName)
+                            profile = ServerApi.getProfile((uiState.authToken ?: ""))
                             message = "Anzeigename geändert"
                         } catch (e: Exception) {
                             message = e.message ?: "Fehler beim Speichern"
