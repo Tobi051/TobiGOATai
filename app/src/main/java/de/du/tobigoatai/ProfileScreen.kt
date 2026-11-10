@@ -138,10 +138,10 @@ val uiState by viewModel.state.collectAsState()
     LaunchedEffect(Unit) {
         loading = true
         try {
-            profile = ServerApi.getProfile((uiState.authToken ?: ""))
+            profile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ServerApi.getProfile((uiState.authToken ?: "")) }
             newName = profile?.optString("displayName") ?: ""
         } catch (e: Exception) {
-            message = e.message ?: "Fehler beim Laden"
+            message = "${e.javaClass.simpleName}: ${e.message ?: "Keine weiteren Details"}"
         }
         loading = false
     }
@@ -172,11 +172,11 @@ val uiState by viewModel.state.collectAsState()
                     scope.launch {
                         loading = true
                         try {
-                            ServerApi.updateDisplayName((uiState.authToken ?: ""), newName)
-                            profile = ServerApi.getProfile((uiState.authToken ?: ""))
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ServerApi.updateDisplayName((uiState.authToken ?: ""), newName) }
+                            profile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ServerApi.getProfile((uiState.authToken ?: "")) }
                             message = "Anzeigename geändert"
                         } catch (e: Exception) {
-                            message = e.message ?: "Fehler beim Speichern"
+                            message = "${e.javaClass.simpleName}: ${e.message ?: "Keine weiteren Details"}"
                         }
                         loading = false
                     }
