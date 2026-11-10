@@ -20,18 +20,14 @@ jobs:
       - name: Build APK
         run: ./gradlew assembleDebug
 
-      - name: Retention berechnen
-        id: retention
-        run: |
-          if [ $(( ${{ github.run_number }} % 5 )) -eq 0 ]; then
-            echo "days=30" >> $GITHUB_OUTPUT
-          else
-            echo "days=1" >> $GITHUB_OUTPUT
-          fi
-
-      - name: APK speichern
-        uses: actions/upload-artifact@v4
+      - name: APK als Release hochladen
+        uses: softprops/action-gh-release@v2
+        if: always()
         with:
-          name: app-debug-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: ${{ steps.retention.outputs.days }}
+          tag_name: build-${{ github.run_number }}
+          name: TobiGOATai Build ${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          draft: false
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
