@@ -8,3 +8,7 @@ app/build/
 build/
 app-debug/
 *.apk
+.gradle/
+build/
+*.bak
+patch*.py
