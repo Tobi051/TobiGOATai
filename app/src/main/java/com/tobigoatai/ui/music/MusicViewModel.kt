@@ -82,6 +82,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val likedSongs = mutableListOf<SavedSong>()
     private val playlists = mutableMapOf<String, MutableList<SavedSong>>()
     private val downloadedSongs = loadDownloads()
+    private var lastPlayRequestId: String? = null
+    private var lastPlayRequestAt = 0L
     init {
         _uiState.value = _uiState.value.copy(
             likedSongs = likedSongs.toList(),
@@ -95,6 +97,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     playNext()
                 }
             }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // Song nicht abspielbar (z. B. toter audioUrl): naechstes Lied versuchen
+                val state = _uiState.value
+                val next = state.queueIndex + 1
+                if (next in 0 until state.queue.size) {
+                    playFromQueue(next)
+                } else {
+                    _uiState.value = _uiState.value.copy(isPlaying = false)
+                        .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+                }
+            }
         })
         viewModelScope.launch {
             while (true) {
@@ -105,6 +119,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     positionMs = if (position > 0) position else 0L,
                     durationMs = if (duration > 0) duration else 0L
                 )
+                val curId = _uiState.value.currentPlayingId
+                if (curId != null && curId == lastPlayRequestId) {
+                    val progressed = position > 1500 || exoPlayer.isPlaying
+                    if (!progressed && System.currentTimeMillis() - lastPlayRequestAt > 6000) {
+                        lastPlayRequestId = null
+                        playNext()
+                    }
+                }
             }
         }
     }
@@ -396,26 +418,71 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
-    private suspend fun fetchYouTube(q: String): List<SearchResult> {
-        return withContext(Dispatchers.IO) {
-            val encoded = URLEncoder.encode(q, "UTF-8")
-val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&q=$encoded&key=$youtubeApiKey"
-            val conn = URL(url).openConnection() as java.net.HttpURLConnection; conn.connectTimeout = 15000; conn.readTimeout = 15000; conn.connect(); val code = conn.responseCode; val json = if (code == 200) conn.inputStream.bufferedReader().readText() else conn.errorStream?.bufferedReader()?.readText() ?: ""; if (code != 200) throw RuntimeException("YouTube HTTP " + code + ": " + json)
-            val response = gson.fromJson(json, YouTubeSearchResponse::class.java)
-            response.items?.map { item ->
-                val videoId = item.id?.videoId ?: ""
-                SearchResult(
-                    id = "youtube_$videoId",
-                    title = item.snippet?.title ?: "Unbekannter Titel",
-                    artist = item.snippet?.channelTitle ?: "YouTube",
-                    thumbnail = item.snippet?.thumbnails?.high?.url,
-                    audioUrl = null,
-                    source = "YouTube",
-                    youtubeVideoId = videoId
-                )
-            }?.filter { it.youtubeVideoId?.isNotBlank() == true } ?: emptyList()
+    private suspend fun fetchYouTube(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        // 1) Offizielle API versuchen
+        val viaApi = try {
+            val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&q=$encoded&key=$youtubeApiKey"
+            val conn = URL(url).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 15000; conn.readTimeout = 15000; conn.connect()
+            val code = conn.responseCode
+            val json = if (code == 200) conn.inputStream.bufferedReader().readText()
+            else conn.errorStream?.bufferedReader()?.readText() ?: ""
+            if (code != 200) emptyList() else {
+                val response = gson.fromJson(json, YouTubeSearchResponse::class.java)
+                response.items?.mapNotNull { item ->
+                    val videoId = item.id?.videoId ?: ""
+                    if (videoId.isBlank()) null else SearchResult(
+                        id = "youtube_$videoId",
+                        title = item.snippet?.title ?: "Unbekannter Titel",
+                        artist = item.snippet?.channelTitle ?: "YouTube",
+                        thumbnail = item.snippet?.thumbnails?.high?.url,
+                        audioUrl = null,
+                        source = "YouTube",
+                        youtubeVideoId = videoId
+                    )
+                } ?: emptyList()
+            }
+        } catch (e: Exception) { emptyList() }
+
+        if (viaApi.isNotEmpty()) return@withContext viaApi
+
+        // 2) Schluesselfreier Fallback ueber Invidious
+        val instances = listOf(
+            "https://inv.nadeko.net",
+            "https://invidious.nerdvpn.de",
+            "https://yewtu.be",
+            "https://invidious.privacyredirect.com"
+        )
+        for (base in instances) {
+            try {
+                val url = "$base/api/v1/search?q=$encoded&type=video"
+                val conn = URL(url).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 8000; conn.readTimeout = 8000
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                conn.connect()
+                if (conn.responseCode != 200) continue
+                val json = conn.inputStream.bufferedReader().readText()
+                val arr = gson.fromJson(json, com.google.gson.JsonArray::class.java) ?: continue
+                val list = arr.mapNotNull { el ->
+                    val o = el.asJsonObject
+                    val vid = o.get("videoId")?.asString ?: return@mapNotNull null
+                    SearchResult(
+                        id = "youtube_$vid",
+                        title = o.get("title")?.asString ?: "Unbekannter Titel",
+                        artist = o.get("author")?.asString ?: "YouTube",
+                        thumbnail = "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
+                        audioUrl = null,
+                        source = "YouTube",
+                        youtubeVideoId = vid
+                    )
+                }
+                if (list.isNotEmpty()) return@withContext list
+            } catch (e: Exception) { }
         }
+        emptyList()
     }
+
     private suspend fun fetchAudius(q: String): List<SearchResult> {
         return withContext(Dispatchers.IO) {
             val encoded = URLEncoder.encode(q, "UTF-8")
@@ -610,10 +677,23 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
         val state = _uiState.value
         val song = state.queue.getOrNull(index) ?: return
         _uiState.value = state.copy(queueIndex = index, currentPlayingId = song.id)
-        if (song.source == "YouTube") {
-            exoPlayer.pause()
-            _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
-            YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
+        lastPlayRequestId = song.id
+        lastPlayRequestAt = System.currentTimeMillis()
+        val localFile = File(musicDir, "${song.id}.mp3")
+        val url = song.audioUrl
+        val isYoutubePage = url != null &&
+            (url.contains("youtube.com") || url.contains("youtu.be"))
+        val hasAudio = localFile.exists() ||
+            (!url.isNullOrBlank() && !isYoutubePage)
+        if (!hasAudio) {
+            // Kein abspielbares Audio (z. B. reines YouTube-Video): ueberspringen
+            if (index + 1 < state.queue.size) {
+                playFromQueue(index + 1)
+            } else {
+                exoPlayer.pause()
+                _uiState.value = _uiState.value.copy(isPlaying = false)
+                    .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+            }
             return
         }
         startPlayback(song)

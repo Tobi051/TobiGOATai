@@ -256,17 +256,21 @@ fun MiniMusicPlayerBody(
                         overflow = TextOverflow.Ellipsis
                     )
 
+                    var isSeeking by remember { mutableStateOf(false) }
+                    var seekValue by remember { mutableFloatStateOf(0f) }
+                    val dur = state.durationMs.toFloat().coerceAtLeast(1f)
                     Slider(
-                        value = state.positionMs.toFloat().coerceIn(
-                            0f,
-                            state.durationMs.toFloat().coerceAtLeast(1f)
-                        ),
+                        value = if (isSeeking) seekValue
+                        else state.positionMs.toFloat().coerceIn(0f, dur),
                         onValueChange = {
-                            viewModel.seekToFraction(
-                                it / state.durationMs.toFloat().coerceAtLeast(1f)
-                            )
+                            isSeeking = true
+                            seekValue = it
                         },
-                        valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                        onValueChangeFinished = {
+                            viewModel.seekToFraction(seekValue / dur)
+                            isSeeking = false
+                        },
+                        valueRange = 0f..dur,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(18.dp),

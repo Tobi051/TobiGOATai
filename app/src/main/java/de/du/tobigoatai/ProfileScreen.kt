@@ -1,4 +1,9 @@
 package de.du.tobigoatai
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.style.TextAlign
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TextButton
@@ -72,6 +77,7 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
     var showBlockConfirm by remember(targetUserId) { mutableStateOf(false) }
     var blockBusy by remember(targetUserId) { mutableStateOf(false) }
     var blockedDone by remember(targetUserId) { mutableStateOf(false) }
+    var pubTab by remember(targetUserId) { mutableStateOf(PublicProfileTab.Videos) }
 
     LaunchedEffect(token, targetUserId) {
         profile = null
@@ -89,14 +95,11 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
                 }
                 profile = data
                 blockedDone = data.optJSONObject("user")?.optBoolean("isBlocked", false) == true
-
                 val photoUrl = data.optString("photoUrl")
                 if (photoUrl.isNotBlank() && photoUrl != "null") {
                     photoBitmap = withContext(Dispatchers.IO) {
-                        val imageUrl = ServerApi.baseUrl.trimEnd('/') +
-                            "/api/users/" +
-                            java.net.URLEncoder.encode(targetUserId, "UTF-8") +
-                            "/photo"
+                        val imageUrl = ServerApi.baseUrl.trimEnd('/') + "/api/users/" +
+                            java.net.URLEncoder.encode(targetUserId, "UTF-8") + "/photo"
                         val connection = URL(imageUrl).openConnection() as HttpURLConnection
                         try {
                             connection.instanceFollowRedirects = false
@@ -124,26 +127,52 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
-        if (loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        if (message.isNotBlank()) {
-            Text(message, Modifier.padding(16.dp))
-        }
-
+    Column(Modifier.fillMaxSize()) {
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, Modifier.padding(16.dp))
         profile?.let { data ->
             val user = data.optJSONObject("user")
             val videos = data.optJSONArray("likedVideos")
             val songs = data.optJSONArray("likedSongs")
-
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                OutlinedButton(
-                    onClick = {
+            val playlists = data.optJSONArray("playlists")
+            val counts = data.optJSONObject("counts")
+            fun countVal(key: String): Int? {
+                val v = counts?.opt(key)
+                return if (v is Number) v.toInt() else null
+            }
+            val items: List<PublicProfileItem> = when (pubTab) {
+                PublicProfileTab.Videos -> (0 until (videos?.length() ?: 0)).mapNotNull { i ->
+                    val o = videos?.optJSONObject(i) ?: return@mapNotNull null
+                    val vid = o.optString("id")
+                    PublicProfileItem("v$i", "Video", "", "https://i.ytimg.com/vi/$vid/hqdefault.jpg")
+                }
+                PublicProfileTab.Music -> (0 until (songs?.length() ?: 0)).mapNotNull { i ->
+                    val o = songs?.optJSONObject(i) ?: return@mapNotNull null
+                    PublicProfileItem("s$i", o.optString("title").ifBlank { "Song" }, o.optString("artist"), o.optString("thumbnail"))
+                }
+                PublicProfileTab.Playlists -> (0 until (playlists?.length() ?: 0)).mapNotNull { i ->
+                    val o = playlists?.optJSONObject(i) ?: return@mapNotNull null
+                    val nm = o.optString("name").ifBlank { o.optString("title").ifBlank { "Playlist" } }
+                    val thumb = o.optJSONArray("songs")?.optJSONObject(0)?.optString("thumbnail").orEmpty()
+                    PublicProfileItem("p$i", nm, "", thumb)
+                }
+            }
+            val handle = user?.optJSONArray("handles")?.optString(0).orEmpty()
+            PublicProfileScreenClean(
+                name = user?.optString("displayName") ?: "Profil",
+                handle = if (handle.isBlank()) "" else "@$handle",
+                bio = user?.optString("bio").orEmpty(),
+                avatar = photoBitmap?.asImageBitmap(),
+                friends = countVal("friends"),
+                likes = countVal("likes") ?: 0,
+                playlists = countVal("playlists") ?: 0,
+                selectedTab = pubTab,
+                onTabSelected = { pubTab = it },
+                items = items,
+                friendButton = { FriendRequestButton(viewModel = viewModel, userId = targetUserId) },
+                blockLabel = if (blockBusy) "Bitte warten..." else if (blockedDone) "Entsperren" else "Person sperren",
+                onBlockClick = {
+                    if (!blockBusy) {
                         if (blockedDone) {
                             blockBusy = true
                             scope.launch {
@@ -160,246 +189,41 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
                         } else {
                             showBlockConfirm = true
                         }
-                    },
-                    enabled = !blockBusy,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                ) { Text(if (blockBusy) "Bitte warten..." else if (blockedDone) "Entsperren" else "Person sperren") }
-                if (showBlockConfirm) {
-                    AlertDialog(
-                        onDismissRequest = { if (!blockBusy) showBlockConfirm = false },
-                        title = { Text("Person sperren?") },
-                        text = { Text("Du siehst dann keine Inhalte dieser Person mehr und sie kann dir nicht mehr folgen.") },
-                        confirmButton = {
-                            TextButton(enabled = !blockBusy, onClick = {
-                                blockBusy = true
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) { ServerApi.blockUser(token, targetUserId) }
-                                        blockedDone = true
-                                    } catch (e: Exception) {
-                                        message = e.message ?: "Sperren fehlgeschlagen."
-                                    } finally {
-                                        blockBusy = false
-                                        showBlockConfirm = false
-                                    }
-                                }
-                            }) { Text("Sperren") }
-                        },
-                        dismissButton = { TextButton(enabled = !blockBusy, onClick = { showBlockConfirm = false }) { Text("Abbrechen") } }
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(
-                        Modifier
-                            .size(96.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        photoBitmap?.let { bitmap ->
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = tr("Profilbild"),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } ?: Icon(
-                            Icons.Default.Person,
-                            contentDescription = tr("Kein Profilbild"),
-                            modifier = Modifier.size(48.dp)
-                        )
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Box(Modifier.weight(1f)) {
-                        FriendRequestButton(
-                            viewModel = viewModel,
-                            userId = targetUserId
-                        )
-                    }
-                }
-
-                Text(
-                    user?.optString("displayName") ?: "Profil",
-                    modifier = Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                val counts = data.optJSONObject("counts")
-                fun countText(key: String): String {
-                    val value = counts?.opt(key)
-                    return if (value is Number) value.toString() else "—"
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    ProfileNumber(countText("friends"), tr("Freund*innen"))
-                    ProfileNumber(countText("likes"), "Likes")
-                    ProfileNumber(countText("playlists"), "Playlists")
-                }
-
-                if (!data.optBoolean("contentAccess", false)) {
-                    Text(
-                        text = data.optString("message")
-                            .takeUnless { it.isBlank() || it == "null" }
-                            ?: "Diese Inhalte sind privat.",
-                        modifier = Modifier.padding(top = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-
-                val bio = user?.optString("bio").orEmpty()
-                if (bio.isNotBlank()) {
-                    Text(
-                        bio,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-
-                var pubTab by remember(targetUserId) { mutableStateOf(0) }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp, bottom = 8.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("Videos", tr("Musik"), "Playlists").forEachIndexed { index, label ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            PublicTabButton(
-                                label = label,
-                                selected = pubTab == index,
-                                onClick = { pubTab = index }
-                            )
-                        }
-                    }
-                }
-
-                when (pubTab) {
-                    0 -> {
-                        if (videos == null || videos.length() == 0) {
-                            Text(
-                                tr("Keine sichtbaren Videos."),
-                                modifier = Modifier.padding(top = 12.dp)
-                            )
-                        } else {
-                            val rowCount = (videos.length() + 2) / 3
-                            for (r in 0 until rowCount) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
-                                ) {
-                                    for (c in 0 until 3) {
-                                        val idx = r * 3 + c
-                                        val item = if (idx < videos.length()) videos.optJSONObject(idx) else null
-                                        if (item == null) {
-                                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                                        } else {
-                                            val videoId = item.optString("id")
-                                            val title = "Video"
-                                            val thumbnail = ""
-                                            AsyncImage(
-                                                model = thumbnail.ifBlank {
-                                                    "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
-                                                },
-                                                contentDescription = title,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(150.dp)
-                                                    .clickable {
-                                                        if (videoId.isNotBlank()) {
-                                                            ProfilePlaylistState.open(
-                                                                (0 until videos.length()).mapNotNull { i -> videos.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() } },
-                                                                videoId
-                                                            )
-                                                        }
-                                                    }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    1 -> {
-                        if (songs == null || songs.length() == 0) {
-                            Text(
-                                tr("Keine sichtbaren Songs."),
-                                modifier = Modifier.padding(top = 12.dp)
-                            )
-                        } else {
-                            for (i in 0 until songs.length()) {
-                                val item = songs.optJSONObject(i) ?: continue
-                                val title = item.optString("title").ifBlank { "Song" }
-                                val artist = item.optString("artist")
-                                val thumbnail = item.optString("thumbnail")
-                                val videoId = item.optString("youtubeVideoId")
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = videoId.isNotBlank()) {
-                                            ProfilePlaylistState.open(
-                                                (0 until songs.length()).mapNotNull { i -> songs.optJSONObject(i)?.optString("youtubeVideoId")?.takeIf { it.isNotBlank() } },
-                                                videoId
-                                            )
-                                        }
-                                        .padding(vertical = 6.dp)
-                                ) {
-                                    com.tobigoatai.ui.music.VinylCover(
-                                        model = thumbnail,
-                                        modifier = Modifier.padding(end = 10.dp)
+                },
+                onItemClick = { item ->
+                    val idx = item.id.drop(1).toIntOrNull()
+                    if (idx != null) {
+                        when (item.id.firstOrNull()) {
+                            'v' -> {
+                                val vid = videos?.optJSONObject(idx)?.optString("id").orEmpty()
+                                if (vid.isNotBlank()) {
+                                    ProfilePlaylistState.open(
+                                        (0 until (videos?.length() ?: 0)).mapNotNull { i ->
+                                            videos?.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }
+                                        }, vid
                                     )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            title,
-                                            style = MaterialTheme.typography.bodyLarge
-                                        )
-                                        if (artist.isNotBlank()) {
-                                            Text(
-                                                artist,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-                                            )
-                                        }
-                                    }
-                                    if (videoId.isNotBlank()) {
-                                        Icon(
-                                            Icons.Default.PlayArrow,
-                                            contentDescription = "Play",
-                                            tint = MaterialTheme.colorScheme.onBackground
-                                        )
-                                    }
                                 }
                             }
-                        }
-                    }
-                    else -> {
-                        val playlists = data.optJSONArray("playlists")
-                        if (playlists == null || playlists.length() == 0) {
-                            Text(
-                                tr("Keine sichtbaren Playlists."),
-                                modifier = Modifier.padding(top = 12.dp)
-                            )
-                        } else {
-                            for (i in 0 until playlists.length()) {
-                                val item = playlists.optJSONObject(i) ?: continue
-                                val name = item.optString("name").ifBlank {
-                                    item.optString("title").ifBlank { "Playlist" }
+                            's' -> {
+                                val vid = songs?.optJSONObject(idx)?.optString("youtubeVideoId").orEmpty()
+                                if (vid.isNotBlank()) {
+                                    ProfilePlaylistState.open(
+                                        (0 until (songs?.length() ?: 0)).mapNotNull { i ->
+                                            songs?.optJSONObject(i)?.optString("youtubeVideoId")?.takeIf { it.isNotBlank() }
+                                        }, vid
+                                    )
                                 }
-                                val songArr = item.optJSONArray("songs")
-                                val songs = buildList {
-                                    if (songArr != null) for (j in 0 until songArr.length()) {
-                                        val so = songArr.optJSONObject(j) ?: continue
-                                        add(
-                                            com.tobigoatai.ui.music.SavedSong(
+                            }
+                            'p' -> {
+                                val o = playlists?.optJSONObject(idx)
+                                if (o != null) {
+                                    val nm = o.optString("name").ifBlank { o.optString("title").ifBlank { "Playlist" } }
+                                    val sa = o.optJSONArray("songs")
+                                    val list = buildList {
+                                        if (sa != null) for (j in 0 until sa.length()) {
+                                            val so = sa.optJSONObject(j) ?: continue
+                                            add(com.tobigoatai.ui.music.SavedSong(
                                                 id = so.optString("id").ifBlank { so.optString("youtubeVideoId") },
                                                 title = so.optString("title").ifBlank { "Song" },
                                                 artist = so.optString("artist"),
@@ -408,25 +232,48 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
                                                 downloadUrl = so.optString("downloadUrl").ifBlank { null },
                                                 source = so.optString("source").ifBlank { null },
                                                 youtubeVideoId = so.optString("youtubeVideoId").ifBlank { null }
-                                            )
-                                        )
+                                            ))
+                                        }
                                     }
+                                    PlaylistViewerState.open(nm, list)
                                 }
-                                Text(
-                                    name,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { PlaylistViewerState.open(name, songs) }
-                                        .padding(vertical = 6.dp)
-                                )
                             }
                         }
                     }
-                }
-            }
+                },
+                onItemMenuClick = { }
+            )
         }
     }
+
+    if (showBlockConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!blockBusy) showBlockConfirm = false },
+            title = { Text("Person sperren?") },
+            text = { Text("Du siehst dann keine Inhalte dieser Person mehr und sie kann dir nicht mehr folgen.") },
+            confirmButton = {
+                TextButton(enabled = !blockBusy, onClick = {
+                    blockBusy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { ServerApi.blockUser(token, targetUserId) }
+                            blockedDone = true
+                        } catch (e: Exception) {
+                            message = e.message ?: "Sperren fehlgeschlagen."
+                        } finally {
+                            blockBusy = false
+                            showBlockConfirm = false
+                        }
+                    }
+                }) { Text("Sperren") }
+            },
+            dismissButton = {
+                TextButton(enabled = !blockBusy, onClick = { showBlockConfirm = false }) { Text("Abbrechen") }
+            }
+        )
+    }
 }
+
 @Composable
 private fun ProfileNumber(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -551,107 +398,152 @@ fun ProfileScreen(viewModel: ChatViewModel) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(56.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        profile?.optString("displayName")?.ifBlank { "Profil" } ?: "Profil",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.clickable(enabled = profile != null && !loading) {
-                            draft = profile?.optString("displayName").orEmpty()
-                            editor = "displayName"
-                        }
-                    )
-                    val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
-                    if (handle.isNotBlank()) Text("@$handle")
+            val updateCtx = LocalContext.current
+            var updateAvail by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                try {
+                    val l = UpdateChecker.fetchLatestThrottled(updateCtx)
+                    updateAvail = l != null && UpdateChecker.isUpdateAvailable(updateCtx, l)
+                } catch (_: Exception) {}
+            }
+            Box {
+                IconButton(onClick = { viewModel.openSettings() }) {
+                    Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"), tint = Color(0xFFF4F4F8))
                 }
-                val updateCtx = LocalContext.current
-                var updateAvail by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    try {
-                        val l = UpdateChecker.fetchLatestThrottled(updateCtx)
-                        updateAvail = l != null && UpdateChecker.isUpdateAvailable(updateCtx, l)
-                    } catch (_: Exception) {}
-                }
-                Box {
-                    IconButton(onClick = { viewModel.openSettings() }) {
-                        Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"))
-                    }
-                    if (updateAvail) {
-                        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
-                            .size(10.dp).clip(CircleShape).background(Color(0xFFEF4444)))
-                    }
+                if (updateAvail) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
+                        .size(10.dp).clip(CircleShape).background(Color(0xFFEF4444)))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    ProfileNumber("—", tr("Freund*innen"))
-                    ProfileNumber((liked.size + music.likedSongs.size).toString(), "Likes")
-                    ProfileNumber(music.playlists.size.toString(), "Playlists")
-                }
-                Box(
-                    Modifier.padding(start = 12.dp).size(80.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = userId.isNotEmpty()) {
-                            picker.launch(arrayOf("image/*"))
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    photoBitmap?.let { bitmap ->
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = tr("Profilfoto"),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } ?: Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp))
-                }
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF22222C))
+                    .clickable(enabled = userId.isNotEmpty()) { picker.launch(arrayOf("image/*")) },
+                contentAlignment = Alignment.Center
+            ) {
+                photoBitmap?.let { bitmap ->
+                    Image(bitmap = bitmap.asImageBitmap(), contentDescription = tr("Profilfoto"),
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } ?: Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp), tint = Color(0xFF9A9AA8))
             }
-            TextButton(onClick = { showPublicProfile = true }) {
-                Text(tr("Öffentliches Profil ansehen"))
-            }
-
             Text(
-                profile?.optString("bio")?.ifBlank { "Biografie hinzufügen" }
-                    ?: "Biografie hinzufügen",
-                modifier = Modifier.fillMaxWidth().clickable(
-                    enabled = profile != null && !loading
-                ) {
-                    draft = profile?.optString("bio").orEmpty()
-                    editor = "bio"
+                profile?.optString("displayName")?.ifBlank { "Profil" } ?: "Profil",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF4F4F8),
+                modifier = Modifier.padding(top = 12.dp).clickable(enabled = profile != null && !loading) {
+                    draft = profile?.optString("displayName").orEmpty(); editor = "displayName"
                 }
             )
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
-        }
-        TabRow(selectedTabIndex = tab) {
-            val icons = listOf(
-                Icons.Default.VideoLibrary,
-                Icons.Default.MusicNote,
-                Icons.Default.QueueMusic
-            )
-            val labels = listOf(tr("Gelikte Videos"), tr("Gelikte Songs"), "Playlists")
-            labels.forEachIndexed { index, label ->
-                Tab(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    icon = { Icon(icons[index], label) },
-                    text = { Text(label, style = MaterialTheme.typography.labelSmall) }
-                )
+            val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
+            if (handle.isNotBlank()) {
+                Text("@$handle", style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
             }
         }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatCell("—", tr("Freund*innen"), Modifier.weight(1f))
+            StatCell((liked.size + music.likedSongs.size).toString(), "Likes", Modifier.weight(1f))
+            StatCell(music.playlists.size.toString(), "Playlists", Modifier.weight(1f))
+        }
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp)
+                .height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF22222C))
+                .clickable { showPublicProfile = true },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(tr("Öffentliches Profil ansehen"), color = Color(0xFFF4F4F8), fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            profile?.optString("bio")?.ifBlank { "Biografie hinzufügen" } ?: "Biografie hinzufügen",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)
+                .clickable(enabled = profile != null && !loading) {
+                    draft = profile?.optString("bio").orEmpty(); editor = "bio"
+                },
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFFD0D0DA)
+        )
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFF9A9AA8), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        val navIcons = listOf(Icons.Default.VideoLibrary, Icons.Default.MusicNote, Icons.Default.QueueMusic)
+        val navLabels = listOf(tr("Gelikte Videos"), tr("Gelikte Songs"), "Playlists")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
+            navLabels.forEachIndexed { index, label ->
+                Column(Modifier.weight(1f).clickable { tab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(navIcons[index], label,
+                        tint = if (tab == index) Color(0xFFF4F4F8) else Color(0xFF9A9AA8),
+                        modifier = Modifier.size(22.dp))
+                    Text(label, style = MaterialTheme.typography.labelSmall,
+                        color = if (tab == index) Color(0xFFF4F4F8) else Color(0xFF9A9AA8),
+                        modifier = Modifier.padding(top = 5.dp), textAlign = TextAlign.Center)
+                    Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(2.dp)
+                        .background(if (tab == index) Color(0xFFF4F4F8) else Color.Transparent))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF262633)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 0 -> LikedVideosProfileScreen(viewModel)
-                1 -> com.tobigoatai.ui.music.LibraryTab(music, musicViewModel)
-                2 -> com.tobigoatai.ui.music.PlaylistsTab(music, musicViewModel)
+                1 -> {
+                    val songRows = music.likedSongs.map { sg ->
+                        ProfileSong(sg.id, sg.title, sg.artist, sg.thumbnail ?: "")
+                    }
+                    fun playSong(ps: ProfileSong) {
+                        val idx = music.likedSongs.indexOfFirst { it.id == ps.id }
+                        if (idx >= 0) {
+                            musicViewModel.playPlaylistSongs(music.likedSongs, idx)
+                        }
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(1),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        profileSongRows(
+                            songs = songRows,
+                            onSongClick = { playSong(it) },
+                            onPlayClick = { playSong(it) }
+                        )
+                    }
+                }
+                2 -> {
+                    val entries = music.playlists.entries.toList()
+                    val plItems = entries.mapIndexed { i, e ->
+                        PublicProfileItem("p$i", e.key, "${e.value.size} Songs", e.value.firstOrNull()?.thumbnail ?: "")
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(plItems, key = { it.id }) { item ->
+                            PublicItemTile(
+                                item = item,
+                                onClick = {
+                                    val idx = item.id.drop(1).toIntOrNull()
+                                    val e = idx?.let { entries.getOrNull(it) }
+                                    if (e != null) PlaylistViewerState.open(e.key, e.value)
+                                },
+                                onMenuClick = { }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -840,5 +732,13 @@ private fun PublicTabButton(
             fontSize = 13.sp,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF4F4F8))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
     }
 }

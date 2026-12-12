@@ -5,12 +5,9 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,9 +24,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -40,22 +38,25 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import coil.compose.AsyncImage
 
-private val Ink = Color(0xFFF2F2F2)
-private val Paper = Color(0xFF000000)
-private val Ash = Color(0xFF8F8F8F)
-private val Line = Color(0xFF2A2A2A)
-private val Card = Color(0xFF000000)
+private val Ink = Color(0xFFFFFFFF)
+private val Paper = Color(0xFF090A0E)
+private val Ash = Color(0xFF8C92A6)
+private val Line = Color(0xFF222636)
+private val Card = Color(0xFF14161F)
+private val Accent = Color(0xFF14B8A6)
+private val Teal = Color(0xFF14B8A6)
+private val TealSoft = Color(0x2614B8A6)
+private val BlueSoft = Color(0x293B82F6)
+private val BlueText = Color(0xFF60A5FA)
 
 @Composable
 fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
     val kb = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize().background(Paper)) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { Header(state) }
@@ -88,13 +89,13 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 private fun Header(state: MusicUiState) {
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Suche", fontSize = 36.sp, fontWeight = FontWeight.Black, color = Ink, letterSpacing = (-1).sp)
-            Text("Songs und Videos", fontSize = 14.sp, color = Ash)
+            Text("Suche", fontSize = 31.sp, fontWeight = FontWeight.Black, color = Ink, letterSpacing = (-0.5).sp)
+            Text("Songs und Videos", fontSize = 13.sp, color = Ash)
         }
         Box(
             Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Text("${state.results.size}", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("${state.results.size}", color = Color(0xFF090A0E), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -105,28 +106,29 @@ private fun SearchField(state: MusicUiState, viewModel: MusicViewModel, kb: andr
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Card)
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) Ink else Line, RoundedCornerShape(16.dp))
+            .background(Color(0xFF12141C))
+            .border(1.5.dp, if (focused) Accent else Line, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Search, null, tint = Ink, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Search, null, tint = Ash, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         BasicTextField(
             value = state.query,
             onValueChange = { viewModel.onQueryChange(it) },
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            cursorBrush = SolidColor(Ink),
+            textStyle = TextStyle(color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { viewModel.search(); kb?.hide() }),
             modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
         )
         if (state.query.isNotBlank()) {
-            Icon(
-                Icons.Rounded.Close, "Löschen", tint = Ash,
-                modifier = Modifier.size(20.dp).clickable { viewModel.onQueryChange(""); viewModel.search() }
-            )
+            Box(
+                Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Color(0xFF232738))
+                    .clickable { viewModel.onQueryChange(""); viewModel.search() },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.Close, "Löschen", tint = Ash, modifier = Modifier.size(14.dp)) }
         }
     }
 }
@@ -148,21 +150,22 @@ private fun FilterRow(state: MusicUiState, viewModel: MusicViewModel) {
 
 @Composable
 private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Color.White else Card, label = "pill")
-    val fg by animateColorAsState(if (selected) Color.Black else Ink, label = "pillfg")
+    val bg by animateColorAsState(if (selected) Accent else Card, label = "pill")
+    val fg by animateColorAsState(if (selected) Color.White else Ash, label = "pillfg")
     Box(
         modifier.clip(RoundedCornerShape(50)).background(bg)
-            .border(1.dp, if (selected) Color.White else Line, RoundedCornerShape(50))
+            .border(1.dp, if (selected) Color.Transparent else Line, RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
 @Composable
 private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicViewModel) {
+    val isVideo = song.source.equals("YouTube", ignoreCase = true)
     val playing = state.currentPlayingId == song.id && state.isPlaying
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.98f else 1f, label = "press")
@@ -174,54 +177,85 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
                 pressed = true
                 if (playing) viewModel.togglePlayPause() else viewModel.play(song)
             }
-            .padding(10.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(62.dp).clip(RoundedCornerShape(14.dp)).background(Line)) {
-            AsyncImage(
-                model = song.thumbnail, contentDescription = song.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (playing) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                    Equalizer()
+        if (isVideo) {
+            Box(
+                Modifier.width(104.dp).height(64.dp)
+                    .clip(RoundedCornerShape(13.dp)).background(Color(0xFF181B26))
+            ) {
+                AsyncImage(
+                    model = song.thumbnail, contentDescription = song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+                Box(
+                    Modifier.align(Alignment.Center).width(36.dp).height(25.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Color(0xE60E0E10))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+            }
+        } else {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(13.dp)).background(Line)) {
+                AsyncImage(
+                    model = song.thumbnail, contentDescription = song.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (playing) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                        Equalizer()
+                    }
                 }
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(song.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.title, color = Ink, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(3.dp))
-            Text(song.artist, color = Ash, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artist, color = Ash, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.clip(RoundedCornerShape(50)).background(Paper).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                    Text(song.source, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (isVideo) {
+                    Badge("Video", Color(0x1CFFFFFF), Color(0xFFE5E7EB))
+                } else {
+                    Badge(song.source, TealSoft, Color(0xFF2DD4BF))
+                }
+                if (song.id in state.downloadedIds) {
+                    Badge("Offline", BlueSoft, BlueText)
                 }
             }
         }
         Spacer(Modifier.width(8.dp))
-        if (playing) {
-            Icon(Icons.Rounded.PlayArrow, "Pause", tint = Ink, modifier = Modifier.size(22.dp))
-        }
         if (song.isDownloadable || song.downloadUrl != null) {
             val done = song.id in state.downloadedIds
             val busy = state.isDownloadingId == song.id
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(50))
-                    .background(if (done) Color.White else Card)
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (done) Color.White else Color(0xFF1C1F2B))
+                    .border(1.dp, if (done) Color.White else Color(0xFF292E40), RoundedCornerShape(10.dp))
                     .clickable(enabled = !done && !busy) { viewModel.download(song) },
                 contentAlignment = Alignment.Center
             ) {
                 when {
                     busy -> CircularProgress()
                     done -> Icon(Icons.Rounded.Check, "Geladen", tint = Color.Black, modifier = Modifier.size(18.dp))
-                    else -> Icon(Icons.Rounded.KeyboardArrowDown, "Download", tint = Ink, modifier = Modifier.size(20.dp))
+                    else -> Icon(Icons.Rounded.KeyboardArrowDown, "Download", tint = Ash, modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Badge(text: String, bg: Color, fg: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.5.dp)
+    ) { Text(text, color = fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -235,7 +269,7 @@ private fun Equalizer() {
                     tween(320 + i * 90, easing = LinearEasing), RepeatMode.Reverse
                 ), label = "bar$i"
             )
-            Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Card))
+            Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
         }
     }
 }
@@ -246,7 +280,7 @@ private fun CircularProgress() {
     val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "rot")
     Box(
         Modifier.size(16.dp).graphicsRotate(a)
-            .border(2.dp, Ink, RoundedCornerShape(50))
+            .border(2.dp, Accent, RoundedCornerShape(50))
     )
 }
 
@@ -256,10 +290,10 @@ private fun SkeletonRow() {
     val alpha by t.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card)
-            .border(1.dp, Line, RoundedCornerShape(18.dp)).padding(10.dp),
+            .border(1.dp, Line, RoundedCornerShape(18.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(62.dp).clip(RoundedCornerShape(14.dp)).background(Line.copy(alpha = alpha)))
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(13.dp)).background(Line.copy(alpha = alpha)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(Line.copy(alpha = alpha)))
@@ -269,31 +303,47 @@ private fun SkeletonRow() {
     }
 }
 
+private data class QuickCat(val label: String, val query: String, val color: Color, val bg: Color, val icon: String)
+
 @Composable
 private fun QuickSearches(viewModel: MusicViewModel) {
-    val row1 = listOf("Lofi", "Deutschrap", "Charts", "Jazz")
-    val row2 = listOf("Workout", "Chill", "Piano", "80er")
+    val cats = listOf(
+        QuickCat("Lofi", "Lofi", Color(0xFFA855F7), Color(0x29A855F7), "\uD83C\uDFA7"),
+        QuickCat("Deutschrap", "Deutschrap", Teal, Color(0x2614B8A6), "\uD83C\uDF99\uFE0F"),
+        QuickCat("Charts", "Alan Walker", Color(0xFF3B82F6), Color(0x293B82F6), "\uD83D\uDCC8"),
+        QuickCat("Jazz", "Midnight", Color(0xFFF59E0B), Color(0x29F59E0B), "\uD83C\uDFB7"),
+        QuickCat("Workout", "Live", Color(0xFFEF4444), Color(0x29EF4444), "\uD83C\uDFCB\uFE0F"),
+        QuickCat("Chill", "Chill", Color(0xFF10B981), Color(0x2910B981), "\u2615"),
+        QuickCat("Piano", "Alone", Color(0xFF6366F1), Color(0x296366F1), "\uD83C\uDFB9"),
+        QuickCat("80er", "Mix", Color(0xFFEC4899), Color(0x29EC4899), "\uD83D\uDCBF")
+    )
     Column {
-        Text("Schnell suchen", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row1.forEach { term -> QuickChip(term, Modifier.weight(1f), viewModel) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row2.forEach { term -> QuickChip(term, Modifier.weight(1f), viewModel) }
+        Text("Schnell suchen", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        cats.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { c -> QuickCard(c, Modifier.weight(1f), viewModel) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
 
 @Composable
-private fun QuickChip(term: String, modifier: Modifier, viewModel: MusicViewModel) {
-    Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Card)
-            .border(1.dp, Line, RoundedCornerShape(14.dp))
-            .clickable { viewModel.onQueryChange(term); viewModel.search() }
-            .padding(vertical = 16.dp),
-        contentAlignment = Alignment.Center
-    ) { Text(term, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+private fun QuickCard(c: QuickCat, modifier: Modifier, viewModel: MusicViewModel) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Card)
+            .border(1.dp, Line, RoundedCornerShape(16.dp))
+            .clickable { viewModel.onQueryChange(c.query); viewModel.search() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
+            Text(c.icon, fontSize = 16.sp)
+        }
+        Spacer(Modifier.width(11.dp))
+        Text(c.label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 @Composable
@@ -310,9 +360,9 @@ private fun MessageCard(title: String, body: String?, action: String?, onClick: 
         if (action != null && onClick != null) {
             Spacer(Modifier.height(14.dp))
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable { onClick() }
+                Modifier.clip(RoundedCornerShape(50)).background(Accent).clickable { onClick() }
                     .padding(horizontal = 18.dp, vertical = 10.dp)
-            ) { Text(action, color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(action, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }

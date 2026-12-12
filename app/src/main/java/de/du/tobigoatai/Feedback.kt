@@ -42,6 +42,14 @@ import com.google.firebase.firestore.Query
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.compose.material.icons.filled.Delete
 
 object Admin {
     const val USERNAME = "admin"
@@ -125,24 +133,9 @@ fun AdminInboxScreen(onBack: () -> Unit) {
     var items by remember { mutableStateOf<List<FeedbackItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
-    DisposableEffect(Unit) {
-        val reg = FirebaseFirestore.getInstance().collection("feedback")
-            .orderBy("created", Query.Direction.DESCENDING)
-            .addSnapshotListener { snap, _ ->
-                loading = false
-                if (snap != null) {
-                    items = snap.documents.map { d ->
-                        FeedbackItem(
-                            id = d.id,
-                            text = d.getString("text") ?: "",
-                            isRequest = d.getString("type") == "request",
-                            username = d.getString("username") ?: "anonym",
-                            created = d.getTimestamp("created")?.toDate()?.time ?: 0L
-                        )
-                    }
-                }
-            }
-        onDispose { reg.remove() }
+    LaunchedEffect(Unit) {
+        items = withContext(Dispatchers.IO) { fetchFeedbackFromServer() }
+        loading = false
     }
 
     Scaffold(
@@ -175,17 +168,27 @@ fun AdminInboxScreen(onBack: () -> Unit) {
                             Column(Modifier.padding(14.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
                                         if (item.isRequest) "Wunsch" else "Feedback",
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Text(
-                                        item.username,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 13.sp
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            item.username,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 13.sp
+                                        )
+                                        IconButton(onClick = {
+                                            FirebaseFirestore.getInstance().collection("feedback")
+                                                .document(item.id).delete()
+                                            items = items.filter { it.id != item.id }
+                                        }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Löschen")
+                                        }
+                                    }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(item.text)
@@ -205,4 +208,61 @@ fun AdminInboxScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+
+private fun fetchFeedbackFromServer(): List<FeedbackItem> {
+    val url = URL("https://tobigoatai-server.onrender.com/api/admin/feedback")
+    val conn = url.openConnection() as HttpURLConnection
+    conn.requestMethod = "GET"
+    conn.connectTimeout = 15000
+    conn.readTimeout = 20000
+    return try {
+        if (conn.responseCode !in 200..299) return emptyList()
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        parseFeedback(body)
+    } catch (e: Exception) {
+        emptyList()
+    } finally {
+        conn.disconnect()
+    }
+}
+
+private fun parseFeedback(body: String): List<FeedbackItem> {
+    val arr: JSONArray = if (body.trimStart().startsWith("[")) {
+        JSONArray(body)
+    } else {
+        val obj = JSONObject(body)
+        obj.optJSONArray("feedback")
+            ?: obj.optJSONArray("items")
+            ?: obj.optJSONArray("data")
+            ?: JSONArray()
+    }
+    val list = mutableListOf<FeedbackItem>()
+    for (i in 0 until arr.length()) {
+        val o = arr.getJSONObject(i)
+        list.add(
+            FeedbackItem(
+                id = o.optString("id", ""),
+                text = o.optString("text", ""),
+                isRequest = o.optString("type") == "request",
+                username = o.optString("username", "anonym"),
+                created = parseCreated(o.opt("created"))
+            )
+        )
+    }
+    return list.sortedByDescending { it.created }
+}
+
+private fun parseCreated(v: Any?): Long = when (v) {
+    is Number -> v.toLong()
+    is String -> v.toLongOrNull() ?: runCatching {
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(v.take(19))?.time
+    }.getOrNull() ?: 0L
+    is JSONObject -> when {
+        v.has("_seconds") -> v.optLong("_seconds") * 1000
+        v.has("seconds") -> v.optLong("seconds") * 1000
+        else -> 0L
+    }
+    else -> 0L
 }

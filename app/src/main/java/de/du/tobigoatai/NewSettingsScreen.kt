@@ -151,6 +151,9 @@ fun NewSettingsScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var openColors by remember { mutableStateOf<String?>(null) }
     var showSafeOff by remember { mutableStateOf(false) }
+    var legal by remember { mutableStateOf<String?>(null) }
+    if (legal == "terms") { TermsScreen { legal = null }; return }
+    if (legal == "privacy") { PrivacyScreen { legal = null }; return }
 
     Column(Modifier.fillMaxSize().background(BgC).verticalScroll(rememberScrollState())
         .statusBarsPadding().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
@@ -305,7 +308,8 @@ fun NewSettingsScreen(
         Section("HILFE & INFO", sky) {
             Row2("\u2753", sky, "Hilfe & Support", first = true, onClick = onHelp) { Chevron() }
             Row2("\uD83D\uDCDD", sky, "Feedback senden", "Fehler melden oder Ideen teilen", onClick = onFeedback) { Chevron() }
-            Row2("\uD83D\uDCC4", sky, "Nutzungsbedingungen & Datenschutz", onClick = onTerms) { Chevron() }
+            Row2("\uD83D\uDCC4", sky, "Nutzungsbedingungen", onClick = { legal = "terms" }) { Chevron() }
+            Row2("\uD83D\uDCC4", sky, "Datenschutz", onClick = { legal = "privacy" }) { Chevron() }
             Row2("\u2139", sky, "\u00dcber TobiGOAT", onClick = onAbout) { Chevron() }
         }
 
