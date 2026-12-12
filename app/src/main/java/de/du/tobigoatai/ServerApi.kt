@@ -325,7 +325,7 @@ object ServerApi {
         return try {
             JSONObject(response).optString("error", "Unbekannter Fehler")
         } catch (e: Exception) {
-            "Serverfehler"
+            if (response.isBlank()) "Serverfehler" else "Serverfehler: " + response.take(150)
         }
     }
 
