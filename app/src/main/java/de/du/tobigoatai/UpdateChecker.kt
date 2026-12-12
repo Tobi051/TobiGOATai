@@ -83,6 +83,19 @@ object UpdateChecker {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).apply()
     }
 
+    private fun today(): String =
+        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+
+    fun shouldAutoCheck(context: Context): Boolean {
+        val last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("lastAutoCheck", "")
+        return last != today()
+    }
+
+    fun markAutoChecked(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("lastAutoCheck", today()).apply()
+    }
+
     fun download(context: Context, info: ReleaseInfo) {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(info.apkUrl)).apply {
@@ -126,6 +139,8 @@ fun UpdateCheckHost() {
     var show by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        if (!UpdateChecker.shouldAutoCheck(context)) return@LaunchedEffect
+        UpdateChecker.markAutoChecked(context)
         val latest = UpdateChecker.fetchLatest() ?: return@LaunchedEffect
         if (UpdateChecker.shouldPrompt(context, latest.tag)) {
             UpdateChecker.markPrompted(context, latest.tag)
