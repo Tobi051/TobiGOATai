@@ -1,0 +1,454 @@
+package de.du.tobigoatai
+
+import android.content.Context
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
+
+data class VideoItem(
+    val videoId: String,
+    val artist: String,
+    val releaseDate: String,
+    val views: String
+)
+
+@Composable
+fun VideoFeedScreen() {
+val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do", "AIzaSyCAvs_39tLdQxISIvilC7CzZls02TSd5Yc", "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"); var keyIndex = 0; var apiKey = apiKeys[keyIndex]
+    val context = LocalContext.current
+    remember { LikedVideosStore.init(context); true }
+    remember { SafeSearchStore.init(context); true }
+    val prefs = remember { context.getSharedPreferences("tobigoatai", Context.MODE_PRIVATE) }
+    val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
+    val items = remember { mutableStateListOf<VideoItem>() }
+    var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var useSearch by remember { mutableStateOf(false) }
+    var autoLoadAllowed by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { items.size })
+
+    fun buildUrl(token: String?): String {
+        return if (!useSearch) {
+            buildString {
+                append("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=DE&videoCategoryId=10&maxResults=50")
+                if (token != null) append("&pageToken=$token")
+                append("&key=$apiKey")
+            }
+        } else {
+            val queries = listOf(
+                "official music video",
+                "official audio",
+                "looksmaxxing songs",
+                "vevo official music video",
+                "official music video 2026",
+                "top music videos 2026",
+                "new music videos 2026",
+                "pop official music video",
+                "hip hop official music video"
+            )
+            val q = queries.random()
+            buildString {
+                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=date&relevanceLanguage=de&maxResults=25&q=")
+                append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt -mashup", "UTF-8"))
+                if (token != null) append("&pageToken=$token")
+                append("&key=$apiKey")
+            }
+        }
+    }
+
+    fun fetchJson(url: String): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+conn.connectTimeout = 15000
+conn.readTimeout = 15000
+        conn.connect()
+        val code = conn.responseCode
+        val stream = if (code == 200) conn.inputStream else conn.errorStream
+        return Pair(code, stream?.bufferedReader()?.readText() ?: "")
+    }
+
+    fun addFromVideosResponse(json: JSONObject): Int {
+        val arr = json.getJSONArray("items")
+        var added = 0
+        for (i in 0 until arr.length()) {
+            val v = arr.getJSONObject(i)
+            val id = v.getString("id")
+            if (items.any { it.videoId == id }) continue
+            if (seenIds.value.contains(id)) continue
+            val snip = v.getJSONObject("snippet")
+            val stats = v.optJSONObject("statistics")
+            val artist = snip.optString("channelTitle", "Unbekannt")
+            val title = snip.optString("title", "").lowercase()
+            val channel = artist.lowercase()
+            val bad = listOf(" ai ", "ai ", "a.i.", "suno", "udio", "cover", "mashup", "nightcore", "slowed", "sped up", "type beat", "instrumental", "karaoke", "podcast", "interview", "compilation", "mix", "dj set", "live set", "reaction", "tier", "animal", "horse", "pferd", "ai generated", "ai music", "ai song", "lyric video", "lyrics", "visualizer", "fan made", "8d audio", "bass boosted", "remix", "lofi", "lo-fi", "phonk", "parody", "meme", "funny", "bootleg", "megamix", "vip mix", "extended mix", "club mix", "radio edit", "slowed reverb", "status video", "whatsapp status", "vlog", "asmr", "unboxing", "tutorial", "review", "top 10", "best of", "merge verses", "vyrma", "ravnir", "dj gg", "gates aura", "midnight-riddim", "ndou advocate", "hymo music", "melody mesh", "phoveo entertainment", "ag&l vibe", "king yc zambia", "mitsu tauren", "hd love official music")
+            if (bad.any { title.contains(it) || channel.contains(it) }) continue
+            val dur = v.optJSONObject("contentDetails")?.optString("duration", "") ?: ""
+            val seconds = parseIsoDuration(dur)
+            if (seconds in 1..60) continue
+            if (title.contains("#shorts") || title.contains("shorts")) continue
+            val strict = listOf("official", "vevo", "records", "music video", "official audio", "- topic")
+            if (!strict.any { title.contains(it) || channel.contains(it) }) continue
+            if (true) {
+                val explicit = listOf("explicit", "nsfw", "porn", "sex", "sexy", "nude", "naked", "xxx", "18+", "erotic", "lewd", "onlyfans", "twerk", "lingerie", "bikini", "striptease", "strip tease", "hentai", "sexy girls", "hot girls", "seductive", "sensual")
+                if (explicit.any { title.contains(it) || channel.contains(it) }) continue
+            }
+            val raw = snip.optString("publishedAt", "")
+            val date = if (raw.length >= 10) {
+                val p = raw.substring(0, 10).split("-")
+                "${p[2]}.${p[1]}.${p[0]}"
+            } else ""
+            val viewCount = stats?.optLong("viewCount", 0) ?: 0
+            if (viewCount < 10000) continue
+            val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
+            items.add(VideoItem(id, artist, date, views))
+            added++
+        }
+        return added
+    }
+
+    fun loadMore() {
+        if (isLoading) return
+        isLoading = true
+        autoLoadAllowed = false
+        errorMessage = null
+        scope.launch {
+            try {
+                var guard = 0
+                while (guard < 3) {
+                    guard++
+val requestUsesSearch = useSearch
+                    val url = buildUrl(nextPageToken)
+                    val response = withContext(Dispatchers.IO) { fetchJson(url) }
+                    if (response.first != 200) {
+                        if (keyIndex < apiKeys.size - 1) { keyIndex++; apiKey = apiKeys[keyIndex]; continue }
+errorMessage = "API Key unavailable"
+                        break
+                    }
+                    val json = JSONObject(response.second)
+                    val token = json.optString("nextPageToken", "")
+                    nextPageToken = if (token.isNotEmpty()) token else null
+
+                    var added = 0
+                    if (!requestUsesSearch) {
+                        added = addFromVideosResponse(json)
+                    } else {
+                        val arr = json.getJSONArray("items")
+                        val ids = mutableListOf<String>()
+                        for (i in 0 until arr.length()) {
+                            val id = arr.getJSONObject(i).getJSONObject("id").getString("videoId")
+                            if (!seenIds.value.contains(id)) ids.add(id)
+                        }
+                        if (ids.isNotEmpty()) {
+                            val detailsUrl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.joinToString(",")}&key=$apiKey"
+                            val details = withContext(Dispatchers.IO) { fetchJson(detailsUrl) }
+                            if (details.first == 200) {
+                                added = addFromVideosResponse(JSONObject(details.second))
+                            }
+                        }
+                    }
+
+                    if (added > 0) autoLoadAllowed = true
+                    if (added >= 2) break
+                    if (nextPageToken == null) {
+                        if (!useSearch) {
+                            useSearch = true
+                            nextPageToken = null
+                            continue
+                        } else {
+                            break
+                        }
+                    }
+                }
+            } catch (e: java.net.UnknownHostException) {
+                errorMessage = "Fehler: ${e.message}"
+            } catch (e: java.io.IOException) {
+                errorMessage = "Fehler: ${e.message}"
+            } catch (e: Exception) {
+                errorMessage = "Fehler: ${e.message}"
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { loadMore() }
+
+    LaunchedEffect(FeedRefresh.counter.value) {
+        if (FeedRefresh.counter.value > 0) {
+            if (isLoading) return@LaunchedEffect
+            nextPageToken = null
+            useSearch = false
+            loadMore()
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { Triple(pagerState.currentPage, items.size, isLoading) }.collect { (page, count, loading) ->
+            items.getOrNull(page)?.let { current ->
+                seenIds.value.add(current.videoId)
+                prefs.edit().putStringSet("seenIds", seenIds.value.toSet()).apply()
+            }
+            if (page >= count - 2) {
+                if (loading || !autoLoadAllowed) return@collect
+                loadMore()
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+if (items.isEmpty() && !isLoading) {
+            Text(
+                text = errorMessage ?: "Keine neuen passenden Videos gefunden. Bitte erneut aktualisieren.",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(16.dp)
+            )
+        } else if (items.isEmpty() && isLoading) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(Modifier.height(8.dp))
+                Text("Lade Videos...", color = Color.White)
+            }
+        } else {
+            VerticalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                if (page >= items.size) return@VerticalPager
+                val item = items[page]
+                val isCurrentPage = pagerState.currentPage == page
+
+                key(item.videoId) {
+                    val heartScale = remember { Animatable(1f) }
+                    var showHeart by remember { mutableStateOf(false) }
+
+                    fun likeWithPop() {
+                        val wasLiked = LikedVideosStore.isLiked(item.videoId)
+                        LikedVideosStore.toggle(item)
+                        if (!wasLiked) {
+                            showHeart = true
+                            scope.launch {
+                                heartScale.snapTo(0.4f)
+                                heartScale.animateTo(1.5f, tween(150))
+                                heartScale.animateTo(1f, tween(250))
+                                delay(500)
+                                showHeart = false
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                            .statusBarsPadding()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxSize()
+                                .background(Color.Black)
+                        ) {
+                            if (isCurrentPage) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { ctx ->
+                                        WebView(ctx).apply {
+                                            settings.javaScriptEnabled = true
+                                            settings.domStorageEnabled = true
+                                            settings.mediaPlaybackRequiresUserGesture = false
+                                            webViewClient = WebViewClient()
+                                            webChromeClient = WebChromeClient()
+
+                                            val html = """
+                                                <!DOCTYPE html>
+                                                <html>
+                                                <body style="margin:0;padding:0;background:#000;overflow:hidden;">
+                                                    <div style="position:fixed;inset:0;overflow:hidden;">
+                                                        <iframe
+                                                            width="100%"
+                                                            height="100%"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                            title="YouTube video player"
+                                                            referrerpolicy="strict-origin-when-cross-origin"
+                                                            frameborder="0"
+                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                            allowfullscreen
+                                                            style="position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:177.78vh;min-height:56.25vw;transform:translate(-50%,-50%);border:0;">
+                                                        </iframe>
+                                                    </div>
+                                                </body>
+                                                </html>
+                                            """.trimIndent()
+
+                                            loadDataWithBaseURL(
+                                                "https://com.tobigoatai/",
+                                                html,
+                                                "text/html",
+                                                "utf-8",
+                                                null
+                                            )
+                                        }
+                                    },
+                                    onRelease = { webView ->
+                                        webView.stopLoading()
+                                        webView.loadUrl("about:blank")
+                                    }
+                                )
+                            }
+                        }
+
+                        // Doppeltipp aufs Video = liken mit Herz-Pop (obere 75%, YouTube-Steuerung unten bleibt frei)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.75f)
+                                .pointerInput(item.videoId) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            likeWithPop()
+                                        }
+                                    )
+                                }
+                        )
+
+                        // Herz-Pop in der Mitte
+                        if (showHeart) {
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = null,
+                                tint = Color.Red,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(100.dp)
+                                    .graphicsLayer {
+                                        scaleX = heartScale.value
+                                        scaleY = heartScale.value
+                                    }
+                            )
+                        }
+
+                        // Like-Button rechts (rot wenn gelikt, weiß wenn nicht)
+                        val liked = LikedVideosStore.isLiked(item.videoId)
+                        IconButton(
+                            onClick = { LikedVideosStore.toggle(item) },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = "Like",
+                                tint = if (liked) Color.Red else Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomStart)
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                text = item.artist,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = item.views,
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = item.releaseDate,
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun parseIsoDuration(iso: String): Int {
+    val h = Regex("(\\d+)H").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val m = Regex("(\\d+)M").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val s = Regex("(\\d+)S").find(iso)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    return h * 3600 + m * 60 + s
+}
+fun formatViews(count: Long): String = when {
+    count >= 1_000_000 -> String.format("%.1f Mio. Aufrufe", count / 1_000_000.0).replace(".", ",")
+    count >= 1_000 -> "${count / 1_000} Tsd. Aufrufe"
+    else -> "$count Aufrufe"
+}

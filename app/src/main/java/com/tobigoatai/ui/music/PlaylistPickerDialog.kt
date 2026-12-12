@@ -1,4 +1,5 @@
 package com.tobigoatai.ui.music
+import de.du.tobigoatai.tr
 import com.tobigoatai.data.Playlist
 
 import androidx.compose.foundation.layout.*
@@ -21,11 +22,11 @@ fun PlaylistPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Zu Playlist hinzufügen") },
+        title = { Text(tr("Zu Playlist hinzufügen")) },
         text = {
             Column {
                 if (playlists.isEmpty()) {
-                    Text("Noch keine Playlists")
+                    Text(tr("Noch keine Playlists"))
                 } else {
                     playlists.forEach { playlist ->
                         val alreadyInPlaylist = playlist.songs.any { it.id == song.id }
@@ -58,7 +59,7 @@ fun PlaylistPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Schließen")
+                Text(tr("Schließen"))
             }
         }
     )

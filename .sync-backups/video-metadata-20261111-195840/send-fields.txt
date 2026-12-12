@@ -1,0 +1,10 @@
+                        ServerApi.addLike(
+                            token = token,
+                            type = "video",
+                            id = item.videoId,
+                            title = "",
+                            thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                            artist = item.artist,
+                            views = item.views,
+                            releaseDate = item.releaseDate
+                        )

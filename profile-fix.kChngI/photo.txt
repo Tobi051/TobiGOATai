@@ -1,0 +1,19 @@
+                        val imageUrl = ServerApi.baseUrl.trimEnd('/') +
+                            "/api/users/" +
+                            java.net.URLEncoder.encode(targetUserId, "UTF-8") +
+                            "/photo"
+                        val connection = URL(imageUrl).openConnection() as HttpURLConnection
+                        try {
+                            connection.instanceFollowRedirects = false
+                            connection.connectTimeout = 15000
+                            connection.readTimeout = 60000
+                            connection.setRequestProperty("Authorization", "Bearer $token")
+                            check(connection.responseCode == 200) {
+                                "Profilbild konnte nicht geladen werden: HTTP ${connection.responseCode}"
+                            }
+                            connection.inputStream.use {
+                                android.graphics.BitmapFactory.decodeStream(it)
+                            } ?: error("Profilbild konnte nicht dekodiert werden.")
+                        } finally {
+                            connection.disconnect()
+                        }

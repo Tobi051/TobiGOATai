@@ -1,0 +1,473 @@
+package de.du.tobigoatai
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private suspend fun saveProfileFields(token: String, fields: JSONObject): JSONObject =
+    withContext(Dispatchers.IO) {
+        val conn = URL(ServerApi.baseUrl + "/api/profile").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "PATCH"
+            conn.connectTimeout = 15000
+            conn.readTimeout = 60000
+            conn.doOutput = true
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.outputStream.use { it.write(fields.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+            if (code !in 200..299) error(result.optString("error", "Serverfehler HTTP $code"))
+            result.optJSONObject("user") ?: result
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+
+@Composable
+fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
+    val state by viewModel.state.collectAsState()
+    val token = state.authToken.orEmpty()
+    var profile by remember(targetUserId) { mutableStateOf<JSONObject?>(null) }
+    var loading by remember(targetUserId) { mutableStateOf(false) }
+    var message by remember(targetUserId) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token, targetUserId) {
+        profile = null
+        message = ""
+        if (token.isBlank() || targetUserId.isBlank()) {
+            message = "Profil kann nicht geladen werden."
+            return@LaunchedEffect
+        }
+        loading = true
+        scope.launch {
+            try {
+                profile = withContext(Dispatchers.IO) {
+                    ServerApi.getPublicProfile(token, targetUserId)
+                }
+            } catch (e: Exception) {
+                message = e.message ?: "Profil konnte nicht geladen werden."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        if (message.isNotBlank()) {
+            Text(message, Modifier.padding(16.dp))
+        }
+        profile?.let { data ->
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(data.optJSONObject("user")?.optString("displayName") ?: "Profil")
+                Text("Likes: Sichtbarkeitsstufe wird geprüft")
+                if (data.optBoolean("likesAccess")) {
+                    Text("Gelikte Inhalte sind sichtbar.")
+                } else {
+                    Text(data.optString("message").ifBlank { "Gelikte Inhalte sind privat." })
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun ProfileNumber(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun ProfileScreen(viewModel: ChatViewModel) {
+    val state by viewModel.state.collectAsState()
+    val token = state.authToken.orEmpty()
+    val musicViewModel: com.tobigoatai.ui.music.MusicViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    val music by musicViewModel.uiState.collectAsState()
+    val liked by LikedVideosStore.likedIds
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val photoPrefs = remember { context.getSharedPreferences("profile_photos", 0) }
+
+    var profile by remember(token) { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var editor by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf("") }
+    var photo by remember { mutableStateOf<String?>(null) }
+
+    val userId = profile?.optString("id").orEmpty()
+    LaunchedEffect(userId) {
+        photo = if (userId.isNotEmpty()) photoPrefs.getString(userId, null) else null
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && userId.isNotEmpty()) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }.onSuccess {
+                photo = uri.toString()
+                photoPrefs.edit().putString(userId, photo).apply()
+            }.onFailure {
+                message = "Bild konnte nicht dauerhaft gespeichert werden."
+            }
+        }
+    }
+
+    fun save(fields: JSONObject) {
+        if (loading) return
+        scope.launch {
+            loading = true
+            try {
+                profile = saveProfileFields(token, fields)
+                editor = null
+                message = "Gespeichert"
+            } catch (e: Exception) {
+                message = "${e.javaClass.simpleName}: ${e.message.orEmpty()}"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(token) {
+        profile = null
+        message = ""
+        if (token.isBlank()) {
+            message = "Bitte zuerst anmelden."
+        } else {
+            loading = true
+            try {
+                profile = withContext(Dispatchers.IO) { ServerApi.getProfile(token) }
+            } catch (e: Exception) {
+                message = "${e.javaClass.simpleName}: ${e.message.orEmpty()}"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        profile?.optString("displayName")?.ifBlank { "Profil" } ?: "Profil",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.clickable(enabled = profile != null && !loading) {
+                            draft = profile?.optString("displayName").orEmpty()
+                            editor = "displayName"
+                        }
+                    )
+                    val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
+                    if (handle.isNotBlank()) Text("@$handle")
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Einstellungen")
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        listOf(
+                            "private" to "Privat / nur ich",
+                            "friends" to "Freund*innen",
+                            "public" to "Öffentlich / alle"
+                        ).forEach { (value, label) ->
+                            DropdownMenuItem(
+                                text = { Text("Gelikte Inhalte: " + label) },
+                                leadingIcon = {
+                                    RadioButton(
+                                        selected = (profile?.optString("likesVisibility", "private") ?: "private") == value,
+                                        onClick = null
+                                    )
+                                },
+                                enabled = profile != null && !loading,
+                                onClick = {
+                                    menu = false
+                                    save(JSONObject().put("likesVisibility", value))
+                                }
+                        )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Weitere Einstellungen") },
+                            onClick = {
+                                menu = false
+                                viewModel.openSettings()
+                            }
+                        )
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ProfileNumber("—", "Freund*innen")
+                    ProfileNumber((liked.size + music.likedSongs.size).toString(), "Likes")
+                    ProfileNumber(music.playlists.size.toString(), "Playlists")
+                }
+                Box(
+                    Modifier.padding(start = 12.dp).size(80.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = userId.isNotEmpty()) {
+                            picker.launch(arrayOf("image/*"))
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (photo != null) {
+                        AsyncImage(
+                            model = photo,
+                            contentDescription = "Profilfoto ändern",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp))
+                    }
+                }
+            }
+
+            Text(
+                profile?.optString("bio")?.ifBlank { "Biografie hinzufügen" }
+                    ?: "Biografie hinzufügen",
+                modifier = Modifier.fillMaxWidth().clickable(
+                    enabled = profile != null && !loading
+                ) {
+                    draft = profile?.optString("bio").orEmpty()
+                    editor = "bio"
+                }
+            )
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+        }
+
+        TabRow(selectedTabIndex = tab) {
+            val icons = listOf(
+                Icons.Default.VideoLibrary,
+                Icons.Default.MusicNote,
+                Icons.Default.QueueMusic
+            )
+            val labels = listOf("Gelikte Videos", "Gelikte Songs", "Playlists")
+            labels.forEachIndexed { index, label ->
+                Tab(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    icon = { Icon(icons[index], label) },
+                    text = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                0 -> LikedVideosProfileScreen(viewModel)
+                1 -> com.tobigoatai.ui.music.LibraryTab(music, musicViewModel)
+                2 -> com.tobigoatai.ui.music.PlaylistsTab(music, musicViewModel)
+            }
+        }
+    }
+
+    editor?.let { field ->
+        val bio = field == "bio"
+        val limit = if (bio) 160 else 30
+        val count = draft.codePointCount(0, draft.length)
+        val allowedAt = profile?.optString("displayNameChangeAllowedAt").orEmpty()
+        val remaining = if (bio || allowedAt.isBlank()) 0L else runCatching {
+            java.time.Instant.parse(allowedAt).toEpochMilli() - System.currentTimeMillis()
+        }.getOrDefault(0L).coerceAtLeast(0L)
+        val hours = (remaining + 3599999L) / 3600000L
+
+        AlertDialog(
+            onDismissRequest = { if (!loading) editor = null },
+            title = { Text(if (bio) "Biografie bearbeiten" else "Anzeigename ändern") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remaining > 0) {
+                        Text("Wieder änderbar in ${hours / 24} Tagen und ${hours % 24} Stunden.")
+                    }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { value ->
+                            if (value.codePointCount(0, value.length) <= limit) draft = value
+                        },
+                        enabled = !loading && remaining == 0L,
+                        singleLine = !bio,
+                        label = { Text(if (bio) "Über dich" else "Anzeigename") },
+                        supportingText = { Text("$count/$limit") }
+                    )
+                    if (message.isNotBlank()) Text(message)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !loading && remaining == 0L && (bio || draft.isNotBlank()),
+                    onClick = { save(JSONObject().put(field, if (bio) draft else draft.trim())) }
+                ) { Text("Speichern") }
+            },
+            dismissButton = {
+                TextButton(enabled = !loading, onClick = { editor = null }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+@Composable
+fun LikedVideosProfileScreen(viewModel: ChatViewModel) {
+    val liked by LikedVideosStore.likedIds
+    val entries = liked.toList().reversed()
+    var removeId by remember { mutableStateOf<String?>(null) }
+
+    if (entries.isEmpty()) {
+        Box(
+            Modifier.fillMaxSize().padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Noch keine Videos gelikt.")
+        }
+    } else {
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            items(count = entries.size) { index ->
+                val parts = entries[index].split("|")
+                val id = parts.firstOrNull().orEmpty()
+                val artist = parts.getOrNull(1)
+                    ?.takeUnless { it.isBlank() || it == "synced" }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(0.75f)
+                        .background(
+                            androidx.compose.ui.graphics.Color(0xFF171717)
+                        )
+                        .clickable {
+                            com.tobigoatai.ui.music.YouTubePlayerBridge
+                                .requestedVideoId.value = id
+                            viewModel.setTab("MUSIC")
+                        }
+                ) {
+                    AsyncImage(
+                        model = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                        contentDescription = artist ?: "Gespeichertes Video",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                androidx.compose.ui.graphics.Color.Black
+                                    .copy(alpha = 0.55f)
+                            )
+                            .padding(horizontal = 5.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = artist ?: "Video ansehen",
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(30.dp)
+                    )
+
+                    IconButton(
+                        onClick = { removeId = id },
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Video-Optionen",
+                            tint = androidx.compose.ui.graphics.Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    removeId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { removeId = null },
+            title = { Text("Like entfernen?") },
+            text = { Text("Das Video wird aus deinen gelikten Videos entfernt.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        LikedVideosStore.remove(id)
+                        removeId = null
+                    }
+                ) {
+                    Text("Entfernen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeId = null }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun AccountTab(viewModel: ChatViewModel) {
+    ProfileScreen(viewModel)
+}

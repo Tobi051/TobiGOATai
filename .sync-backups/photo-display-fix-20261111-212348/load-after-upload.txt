@@ -1,0 +1,4 @@
+                        photo = uploaded
+                        photoBitmap = withContext(Dispatchers.IO) {
+                            ProfilePhotoApi.loadBitmap(requestToken, uploaded)
+                        }

@@ -1,0 +1,8 @@
+                    photoBitmap?.let { bitmap ->
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Profilfoto",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } ?: Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp))

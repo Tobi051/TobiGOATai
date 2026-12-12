@@ -1,0 +1,58 @@
+    LaunchedEffect(token, userId) {
+        photo = null
+        if (token.isBlank() || userId.isBlank()) return@LaunchedEffect
+
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                ProfilePhotoApi.load(token)
+            }
+            if (viewModel.state.value.authToken == token) {
+                photo = loaded
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (viewModel.state.value.authToken == token) {
+                message = "Profilbild konnte nicht geladen werden: ${e.message}"
+            }
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && userId.isNotEmpty() && token.isNotBlank() && !loading) {
+            val requestToken = token
+
+            scope.launch {
+                loading = true
+                message = "Profilbild wird hochgeladen ..."
+
+                try {
+                    val uploaded = withContext(Dispatchers.IO) {
+                        ProfilePhotoApi.upload(
+                            context.applicationContext,
+                            requestToken,
+                            uri
+                        )
+                    }
+
+                    if (viewModel.state.value.authToken == requestToken) {
+                        photo = uploaded
+                        message = "Profilbild auf dem Server gespeichert."
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (viewModel.state.value.authToken == requestToken) {
+                        message = "Profilbild nicht bestaetigt: ${e.message}"
+                    }
+                } finally {
+                    if (viewModel.state.value.authToken == requestToken) {
+                        loading = false
+                    }
+                }
+            }
+        }
+    }
+

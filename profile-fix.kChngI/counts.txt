@@ -1,0 +1,25 @@
+                val counts = data.optJSONObject("counts")
+                fun countText(key: String): String {
+                    val value = counts?.opt(key)
+                    return if (value is Number) value.toString() else "—"
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ProfileNumber(countText("friends"), "Freund*innen")
+                    ProfileNumber(countText("likes"), "Likes")
+                    ProfileNumber(countText("playlists"), "Playlists")
+                }
+
+                if (!data.optBoolean("contentAccess", false)) {
+                    Text(
+                        text = data.optString("message")
+                            .takeUnless { it.isBlank() || it == "null" }
+                            ?: "Diese Inhalte sind privat.",
+                        modifier = Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+

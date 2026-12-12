@@ -1,0 +1,6 @@
+                photo = loaded
+                if (loaded != null) {
+                    photoBitmap = withContext(Dispatchers.IO) {
+                        ProfilePhotoApi.loadBitmap(token, loaded)
+                    }
+                }

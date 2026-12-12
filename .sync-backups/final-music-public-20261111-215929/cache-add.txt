@@ -1,0 +1,10 @@
+    fun isLegacyMigrated(context: Context, userId: String): Boolean {
+        return prefs(context, userId).getBoolean("legacyMigrated", false)
+    }
+
+    fun markLegacyMigrated(context: Context, userId: String) {
+        prefs(context, userId).edit()
+            .putBoolean("legacyMigrated", true)
+            .apply()
+    }
+

@@ -1,0 +1,41 @@
+    fun toggleLike(song: SearchResult) {
+        val saved = savedSong(song)
+        changeAccountMusic { token ->
+            val serverLikes = MusicSyncApi.getLikedSongs(token)
+            if (serverLikes.any { it.id == song.id }) {
+                MusicSyncApi.removeLike(token, song.id)
+            } else {
+                MusicSyncApi.addLike(token, saved)
+            }
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+
+        changeAccountMusic { token ->
+            MusicSyncApi.createPlaylist(token, trimmed)
+        }
+    }
+
+    fun addToPlaylist(playlist: String, song: SearchResult) {
+        val trimmed = playlist.trim()
+        if (trimmed.isBlank()) return
+
+        val saved = savedSong(song)
+        changeAccountMusic { token ->
+            MusicSyncApi.addToPlaylist(token, trimmed, saved)
+        }
+    }
+
+    fun deletePlaylist(name: String) {
+        changeAccountMusic { token ->
+            val playlist = MusicSyncApi.getPlaylists(token)
+                .firstOrNull { it.name == name }
+                ?: error("Playlist nicht gefunden.")
+
+            MusicSyncApi.deletePlaylist(token, playlist.id)
+        }
+    }
+

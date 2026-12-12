@@ -1,0 +1,211 @@
+package de.du.tobigoatai
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.Closeable
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+data class StoredChatMessage(
+    val id: String,
+    val peerId: String,
+    val text: String,
+    val isMine: Boolean,
+    val createdAt: Long
+)
+
+class LocalChatStore(
+    context: Context,
+    private val ownerId: String
+) : Closeable {
+
+    private val database: SQLiteDatabase
+
+    init {
+        require(ownerId.isNotBlank()) { "Benutzer-ID fehlt." }
+
+        val file = File(
+            context.applicationContext.noBackupFilesDir,
+            "private-chats-v1.db"
+        )
+
+        database = SQLiteDatabase.openOrCreateDatabase(file, null)
+
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS local_messages (
+                owner_id TEXT NOT NULL,
+                peer_id TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                iv BLOB NOT NULL,
+                payload BLOB NOT NULL,
+                PRIMARY KEY (owner_id, peer_id, message_id)
+            )
+            """.trimIndent()
+        )
+
+        database.execSQL(
+            """
+            CREATE INDEX IF NOT EXISTS local_messages_history
+            ON local_messages(owner_id, peer_id, created_at, message_id)
+            """.trimIndent()
+        )
+    }
+
+    private fun storageKey(): SecretKey = synchronized(keyLock) {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply {
+            load(null)
+        }
+
+        val existing = store.getKey(KEY_ALIAS, null)
+        if (existing is SecretKey) {
+            existing
+        } else {
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES,
+                "AndroidKeyStore"
+            )
+
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or
+                        KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(
+                        KeyProperties.ENCRYPTION_PADDING_NONE
+                    )
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
+            )
+
+            generator.generateKey()
+        }
+    }
+
+    private fun associatedData(peerId: String, id: String): ByteArray {
+        return JSONArray()
+            .put(ownerId)
+            .put(peerId)
+            .put(id)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+    }
+
+    @Synchronized
+    fun save(message: StoredChatMessage) {
+        require(message.id.isNotBlank()) { "Nachrichten-ID fehlt." }
+        require(message.peerId.isNotBlank()) { "Empfänger-ID fehlt." }
+
+        val json = JSONObject()
+            .put("text", message.text)
+            .put("isMine", message.isMine)
+            .put("createdAt", message.createdAt)
+
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, storageKey())
+        cipher.updateAAD(associatedData(message.peerId, message.id))
+
+        val encrypted = cipher.doFinal(
+            json.toString().toByteArray(Charsets.UTF_8)
+        )
+
+        val values = ContentValues().apply {
+            put("owner_id", ownerId)
+            put("peer_id", message.peerId)
+            put("message_id", message.id)
+            put("created_at", message.createdAt)
+            put("iv", cipher.iv)
+            put("payload", encrypted)
+        }
+
+        database.beginTransaction()
+        try {
+            val exists = database.rawQuery(
+                """
+                SELECT 1 FROM local_messages
+                WHERE owner_id = ? AND peer_id = ? AND message_id = ?
+                """.trimIndent(),
+                arrayOf(ownerId, message.peerId, message.id)
+            ).use { it.moveToFirst() }
+
+            if (!exists) {
+                database.insertOrThrow("local_messages", null, values)
+            }
+
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    @Synchronized
+    fun loadLatest(
+        peerId: String,
+        limit: Int = 100
+    ): List<StoredChatMessage> {
+        require(peerId.isNotBlank()) { "Gesprächspartner fehlt." }
+        val result = mutableListOf<StoredChatMessage>()
+        val pageSize = limit.coerceIn(1, 500)
+
+        database.rawQuery(
+            """
+            SELECT message_id, iv, payload
+            FROM local_messages
+            WHERE owner_id = ? AND peer_id = ?
+            ORDER BY created_at DESC, message_id DESC
+            LIMIT ?
+            """.trimIndent(),
+            arrayOf(ownerId, peerId, pageSize.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    storageKey(),
+                    GCMParameterSpec(128, cursor.getBlob(1))
+                )
+
+                cipher.updateAAD(associatedData(peerId, id))
+
+                val decoded = cipher.doFinal(cursor.getBlob(2))
+                val json = JSONObject(String(decoded, Charsets.UTF_8))
+
+                result.add(
+                    StoredChatMessage(
+                        id = id,
+                        peerId = peerId,
+                        text = json.getString("text"),
+                        isMine = json.getBoolean("isMine"),
+                        createdAt = json.getLong("createdAt")
+                    )
+                )
+            }
+        }
+
+        return result.asReversed()
+    }
+
+    @Synchronized
+    override fun close() {
+        database.close()
+    }
+
+    companion object {
+        private const val KEY_ALIAS = "tobigoatai.localchat.v1"
+        private val keyLock = Any()
+    }
+}

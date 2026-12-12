@@ -1,0 +1,19 @@
+                        val local = likedIds.value
+                            .firstOrNull { it.startsWith("$id|") }
+                            ?.split("|")
+
+                        fun field(name: String, position: Int): String {
+                            val remote = item.optString(name, "")
+                            if (remote.isNotBlank() && remote != "null" && remote != "synced") {
+                                return remote.replace("|", " ")
+                            }
+
+                            val cached = local?.getOrNull(position).orEmpty()
+                            return if (cached == "synced") "" else cached
+                        }
+
+                        val artist = field("artist", 1)
+                        val views = field("views", 2)
+                        val releaseDate = field("releaseDate", 3)
+
+                        serverLikes.add("$id|$artist|$views|$releaseDate")

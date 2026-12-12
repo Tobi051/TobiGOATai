@@ -1,0 +1,3 @@
+                            model = photo?.let {
+                                ProfilePhotoApi.imageRequest(context, it, token)
+                            },

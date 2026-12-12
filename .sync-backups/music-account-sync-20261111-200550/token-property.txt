@@ -1,0 +1,8 @@
+    private val tokenState = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val authChanges: kotlinx.coroutines.flow.StateFlow<String?> = tokenState
+
+    var authToken: String?
+        get() = tokenState.value
+        set(value) {
+            tokenState.value = value
+        }

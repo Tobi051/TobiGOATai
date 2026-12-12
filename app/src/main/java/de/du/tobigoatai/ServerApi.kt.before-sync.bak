@@ -1,0 +1,147 @@
+package de.du.tobigoatai
+
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+
+object ServerApi {
+
+    var baseUrl: String = "https://bullion-crested-five.ngrok-free.dev"
+
+    fun login(username: String, password: String): String {
+        val url = URL(baseUrl + "/api/login")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val json = JSONObject()
+        json.put("username", username)
+        json.put("password", password)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return extractToken(response)
+    }
+
+    fun register(username: String, password: String): String {
+        val url = URL(baseUrl + "/api/register")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val json = JSONObject()
+        json.put("username", username)
+        json.put("password", password)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 201) throw Exception(parseError(response))
+        return extractToken(response)
+    }
+
+    fun chat(token: String, message: String): String {
+        val url = URL(baseUrl + "/api/chat")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 120000
+
+        val json = JSONObject()
+        json.put("message", message)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return extractAnswer(response)
+    }
+
+    fun getProfile(token: String): JSONObject {
+        val url = URL(baseUrl + "/api/me")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
+    fun updateDisplayName(token: String, displayName: String): JSONObject {
+        val url = URL(baseUrl + "/api/profile")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "PATCH"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val json = JSONObject()
+        json.put("displayName", displayName)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
+    private fun parseError(response: String): String {
+        return try {
+            JSONObject(response).optString("error", "Unbekannter Fehler")
+        } catch (e: Exception) {
+            "Serverfehler"
+        }
+    }
+
+    private fun extractToken(response: String): String {
+        return JSONObject(response).getString("token")
+    }
+
+    private fun extractAnswer(response: String): String {
+        return JSONObject(response).getString("reply")
+    }
+    fun getPublicProfile(token: String, userId: String): JSONObject {
+        val url = URL(baseUrl + "/api/users/" + userId)
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+
+        if (code !in 200..299) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+}

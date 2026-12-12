@@ -1,0 +1,269 @@
+package de.du.tobigoatai
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONArray
+import org.json.JSONObject
+
+@Composable
+fun AiScreen() {
+    var query by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "AI",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Frage stellen") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isLoading,
+            singleLine = true
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    val question = query.trim()
+                    if (question.isBlank() || isLoading) return@Button
+
+                    isLoading = true
+                    error = null
+                    answer = ""
+                    source = ""
+
+                    Thread {
+                        var result = ""
+                        var resultSource = ""
+
+                        try {
+                            val duck = askDuckDuckGo(question)
+                            result = duck.first
+                            resultSource = duck.second
+                        } catch (t: Throwable) {
+                            result = "DDG/Wikipedia-Fehler: " + t.message
+                        }
+
+                        if (result.isBlank()) {
+                            try {
+                                val wiki = askWikipedia(question)
+                                result = wiki.first
+                                resultSource = wiki.second
+                            } catch (t: Throwable) {
+                                result = "Wikipedia-Fehler: " + t.message
+                            }
+                        }
+
+                        val finalAnswer = if (result.isBlank()) {
+                            "Keine passende Antwort gefunden. Versuche es mit einem einfacheren Suchbegriff."
+                        } else {
+                            result
+                        }
+
+                        val finalSource = resultSource
+
+                        Handler(Looper.getMainLooper()).post {
+                            answer = finalAnswer
+                            source = finalSource
+                            isLoading = false
+                        }
+                    }.start()
+                },
+                enabled = !isLoading
+            ) {
+                Text("Senden")
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .width(20.dp)
+                        .height(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        }
+
+        error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        if (answer.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(answer)
+
+                    if (source.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Quelle: $source",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openConnection(url: URL): HttpURLConnection {
+    val connection = url.openConnection() as HttpURLConnection
+    connection.requestMethod = "GET"
+    connection.connectTimeout = 8000
+    connection.readTimeout = 12000
+    connection.setRequestProperty(
+        "User-Agent",
+        "TobiGOATai/1.0 (Android)"
+    )
+    return connection
+}
+
+private fun askDuckDuckGo(question: String): Pair<String, String> {
+    val encoded = URLEncoder.encode(question, "UTF-8")
+    val url = URL(
+        "https://api.duckduckgo.com/?q=$encoded" +
+            "&format=json&no_html=1&skip_disambig=1"
+    )
+
+    val connection = openConnection(url)
+    val response = connection.inputStream
+        .bufferedReader()
+        .use { it.readText() }
+    connection.disconnect()
+
+    val json = JSONObject(response)
+
+    var answer = json.optString("Answer")
+    var source = ""
+
+    if (answer.isBlank()) {
+        answer = json.optString("AbstractText")
+        source = json.optString("AbstractURL")
+    }
+
+    if (answer.isBlank()) {
+        answer = json.optString("Definition")
+        source = json.optString("DefinitionURL")
+    }
+
+    if (answer.isBlank()) {
+        val related = json.optJSONArray("RelatedTopics")
+        if (related != null && related.length() > 0) {
+            val first = related.optJSONObject(0)
+            answer = first?.optString("Text") ?: ""
+            source = first?.optString("FirstURL") ?: ""
+        }
+    }
+
+    return answer.trim() to source
+}
+
+private fun askWikipedia(question: String): Pair<String, String> {
+    val encoded = URLEncoder.encode(question, "UTF-8")
+    val searchUrl = URL(
+        "https://de.wikipedia.org/w/api.php?action=query" +
+            "&list=search&srsearch=$encoded&format=json&srlimit=1"
+    )
+
+    val searchConnection = openConnection(searchUrl)
+    val searchResponse = searchConnection.inputStream
+        .bufferedReader()
+        .use { it.readText() }
+    searchConnection.disconnect()
+
+    val searchJson = JSONObject(searchResponse)
+    val results = searchJson
+        .optJSONObject("query")
+        ?.optJSONArray("search") ?: JSONArray()
+
+    if (results.length() == 0) {
+        return "" to ""
+    }
+
+    val title = results.getJSONObject(0).optString("title")
+    if (title.isBlank()) {
+        return "" to ""
+    }
+
+    val encodedTitle = URLEncoder.encode(title, "UTF-8")
+    val summaryUrl = URL(
+        "https://de.wikipedia.org/api/rest_v1/page/summary/" + encodedTitle
+    )
+
+    val summaryConnection = openConnection(summaryUrl)
+    val summaryResponse = summaryConnection.inputStream
+        .bufferedReader()
+        .use { it.readText() }
+    summaryConnection.disconnect()
+
+    val summaryJson = JSONObject(summaryResponse)
+    val extract = summaryJson.optString("extract")
+
+    return extract.trim() to summaryJson.optString(
+        "content_urls"
+    ).let {
+        if (it.isNotBlank()) {
+            JSONObject(it)
+                .optJSONObject("desktop")
+                ?.optString("page") ?: ""
+        } else {
+            ""
+        }
+    }
+}

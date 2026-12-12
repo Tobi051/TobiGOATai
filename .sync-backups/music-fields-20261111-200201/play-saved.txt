@@ -1,0 +1,36 @@
+    fun playSaved(song: SavedSong) {
+        val source = song.source?.takeIf { it.isNotBlank() } ?: when {
+            song.id.startsWith("youtube_") -> "YouTube"
+            song.id.startsWith("jamendo_") -> "Jamendo"
+            else -> "Audius"
+        }
+
+        val youtubeId = song.youtubeVideoId?.takeIf { it.isNotBlank() }
+            ?: if (source == "YouTube") {
+                song.id.removePrefix("youtube_")
+            } else {
+                null
+            }
+
+        val audioUrl = song.audioUrl?.takeIf { it.isNotBlank() }
+            ?: if (source == "Audius") {
+                "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai"
+            } else {
+                null
+            }
+
+        play(
+            SearchResult(
+                id = song.id,
+                title = song.title,
+                artist = song.artist,
+                thumbnail = song.thumbnail,
+                audioUrl = audioUrl,
+                downloadUrl = song.downloadUrl,
+                isDownloadable = song.isDownloadable,
+                source = source,
+                youtubeVideoId = youtubeId
+            )
+        )
+    }
+

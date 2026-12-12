@@ -8,9 +8,12 @@ import android.webkit.WebViewClient
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,8 +50,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
@@ -81,14 +86,20 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
     val items = remember { mutableStateListOf<VideoItem>() }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
-    var useSearch by remember { mutableStateOf(false) }
+    var useSearch by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
     var autoLoadAllowed by remember { mutableStateOf(true) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showMusicSearch by remember { mutableStateOf(false) }
+    var feedMode by remember { mutableStateOf("foryou") }
+    var likeQueryIndex by remember { mutableStateOf(0) }
+    var randomQueryIndex by remember { mutableStateOf(0) }
+    var chartRegionIndex by remember { mutableStateOf(0) }
+    var lastQueryWasLike by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val musicState by musicViewModel.uiState.collectAsState()
+    val likedVersion by LikedVideosStore.likedVideosVersion
     val pagerState = rememberPagerState(pageCount = { items.size })
 
     fun buildUrl(token: String?): String {
@@ -99,20 +110,51 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
                 append("&key=$apiKey")
             }
         } else {
-            val queries = listOf(
+            val randomQueries = listOf(
                 "official music video",
                 "official audio",
-                "looksmaxxing songs",
                 "vevo official music video",
-                "official music video 2026",
-                "top music videos 2026",
                 "new music videos 2026",
+                "top music videos 2026",
                 "pop official music video",
-                "hip hop official music video"
+                "hip hop official music video",
+                "rap official music video",
+                "official music video 2026"
             )
-            val q = searchQuery ?: queries.random().also { searchQuery = it }
+            val specialQueries = listOf(
+                "looksmaxxing songs",
+                "gym motivation song",
+                "sigma song",
+                "motivation song official music video"
+            )
+
+            fun nextQuery(): String {
+                if (feedMode == "all") {
+                    lastQueryWasLike = false
+                    return randomQueries[randomQueryIndex++ % randomQueries.size]
+                }
+
+                val recent = LikedVideosStore.recentLikedVideos()
+                val artists = recent
+                    .map { it.artist.trim() }
+                    .filter { it.isNotBlank() && !it.equals("YouTube", ignoreCase = true) }
+                    .distinct()
+                val likeQueries = artists.take(6).map { "$it official music video" }
+
+                return if (!lastQueryWasLike && likeQueries.isNotEmpty()) {
+                    lastQueryWasLike = true
+                    likeQueries[likeQueryIndex++ % likeQueries.size]
+                } else {
+                    lastQueryWasLike = false
+                    val useSpecial = (randomQueryIndex % 5) == 4
+                    val pool = if (useSpecial) specialQueries else randomQueries
+                    pool[randomQueryIndex++ % pool.size]
+                }
+            }
+
+            val q = searchQuery ?: nextQuery().also { searchQuery = it }
             buildString {
-                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&order=relevance&relevanceLanguage=de&maxResults=25&q=")
+                append("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&safeSearch=${if (SafeSearchStore.enabled.value) "strict" else "none"}&videoCategoryId=10&order=relevance&relevanceLanguage=de&maxResults=25&q=")
                 append(URLEncoder.encode(q + " -live -reaction -clip -shorts -auftritt -mashup", "UTF-8"))
                 if (token != null) append("&pageToken=$token")
                 append("&key=$apiKey")
@@ -153,7 +195,7 @@ conn.readTimeout = 15000
             if (!strict.any { title.contains(it) || channel.contains(it) }) continue
             if (true) {
                 val explicit = listOf("explicit", "nsfw", "porn", "sex", "sexy", "nude", "naked", "xxx", "18+", "erotic", "lewd", "onlyfans", "twerk", "lingerie", "bikini", "striptease", "strip tease", "hentai", "sexy girls", "hot girls", "seductive", "sensual")
-                if (explicit.any { title.contains(it) || channel.contains(it) }) continue
+                if (SafeSearchStore.enabled.value && explicit.any { title.contains(it) || channel.contains(it) }) continue
             }
             val raw = snip.optString("publishedAt", "")
             val date = if (raw.length >= 10) {
@@ -176,6 +218,35 @@ conn.readTimeout = 15000
 
         scope.launch {
             val initialCount = items.size
+            var chartsRan = false
+
+            suspend fun loadCharts() {
+                if (chartsRan) return
+                chartsRan = true
+                val regions = listOf(
+                    "DE", "US", "GB", "FR", "ES", "IT", "NL", "AT", "CH", "CA",
+                    "AU", "BR", "MX", "SE", "PL", "TR", "IN", "JP", "KR"
+                )
+                var tries = 0
+                while (tries < 4 && items.size - initialCount < 6) {
+                    tries++
+                    val region = regions[chartRegionIndex++ % regions.size]
+                    try {
+                        for (k in apiKeys) {
+                            val url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&chart=mostPopular&regionCode=$region&videoCategoryId=10&maxResults=50&key=$k"
+                            val response = withContext(Dispatchers.IO) { fetchJson(url) }
+                            if (response.first == 200) {
+                                addFromVideosResponse(JSONObject(response.second))
+                                break
+                            }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
 
             fun checkedJson(response: Pair<Int, String>): JSONObject {
                 if (response.first != 200) {
@@ -197,6 +268,8 @@ conn.readTimeout = 15000
             }
 
             try {
+                try {
+                if (feedMode == "all") loadCharts()
                 var attempts = 0
                 while (attempts < 2 && items.size - initialCount < 6) {
                     attempts++
@@ -246,10 +319,87 @@ if (requestUsesSearch && items.size == beforeCount) searchQuery = null
                         searchQuery = null
                     }
                 }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+
+                if (items.size - initialCount < 6) loadCharts()
+
+                if (items.size - initialCount < 6) {
+                    val fallbackQuery = listOf(
+                        "official music video",
+                        "official audio",
+                        "vevo official music video",
+                        "pop official music video",
+                        "hip hop official music video",
+                        "rap official music video",
+                        "rock official music video",
+                        "new official music video"
+                    ).random()
+
+                    val fallbackVideos = InvidiousFallback.searchVideos(fallbackQuery)
+                    val existingIds = items.map { it.videoId }.toSet()
+                    val freshFallback = fallbackVideos.filter {
+                        it.videoId.isNotBlank() &&
+                        it.videoId !in existingIds &&
+                        !seenIds.value.contains(it.videoId)
+                    }
+
+                    if (freshFallback.isNotEmpty()) {
+                        items.addAll(freshFallback.take(20))
+                    }
+                }
+
+                if (items.size > initialCount) {
+                    FeedCache.saveVideos(feedMode, items.toList())
+                }
 
                 if (items.size == initialCount) {
-                    errorMessage =
-                        "Keine neuen passenden Videos in diesem Suchlauf gefunden. Bitte erneut aktualisieren."
+                    val cachedVideos = FeedCache.getCachedVideos(feedMode)
+                    val existingIds = items.map { it.videoId }.toSet()
+                    val cachedNew = cachedVideos.filter { it.videoId !in existingIds }
+
+                    if (cachedNew.isNotEmpty()) {
+                        items.addAll(cachedNew.take(30))
+                    }
+                }
+
+                if (items.size == initialCount) {
+                    val otherMode = if (feedMode == "all") "foryou" else "all"
+                    val otherCached = FeedCache.getCachedVideos(otherMode)
+                    val existingIds = items.map { it.videoId }.toSet()
+                    val otherNew = otherCached.filter { it.videoId !in existingIds }
+
+                    if (otherNew.isNotEmpty()) {
+                        items.addAll(otherNew.take(30))
+                    }
+                }
+
+                if (items.isEmpty()) {
+                    val emergency = listOf(
+                        VideoItem("dQw4w9WgXcQ", "Rick Astley", "", ""),
+                        VideoItem("kJQP7kiw5Fk", "Luis Fonsi", "", ""),
+                        VideoItem("9bZkp7q19f0", "PSY", "", ""),
+                        VideoItem("JGwWNGJdvx8", "Ed Sheeran", "", ""),
+                        VideoItem("RgKAFK5djSk", "Wiz Khalifa", "", ""),
+                        VideoItem("OPf0YbXqDm0", "Mark Ronson", "", ""),
+                        VideoItem("fJ9rUzIMcZQ", "Queen", "", ""),
+                        VideoItem("YQHsXMglC9A", "Adele", "", ""),
+                        VideoItem("hT_nvWreIhg", "OneRepublic", "", ""),
+                        VideoItem("CevxZvSJLk8", "Katy Perry", "", ""),
+                        VideoItem("e-ORhEE9VVg", "Taylor Swift", "", ""),
+                        VideoItem("09R8_2nJtjg", "Maroon 5", "", ""),
+                        VideoItem("lp-EO5I60KA", "Ed Sheeran", "", ""),
+                        VideoItem("nfWlot6h_JM", "Taylor Swift", "", ""),
+                        VideoItem("kffacxfA7G4", "Justin Bieber", "", "")
+                    )
+                    items.addAll(emergency.shuffled())
+                }
+
+                if (items.size > initialCount || items.isNotEmpty()) {
+                    errorMessage = null
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -309,10 +459,27 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
         }
     }
 
+    LaunchedEffect(feedMode) {
+        if (isLoading) {
+            FeedRefresh.pendingRefresh.value = true
+            return@LaunchedEffect
+        }
+        items.clear()
+        nextPageToken = null
+        searchQuery = null
+        likeQueryIndex = 0
+        randomQueryIndex = 0
+        lastQueryWasLike = false
+        useSearch = true
+        loadMore()
+    }
+
+
     LaunchedEffect(pagerState) {
         snapshotFlow { Triple(pagerState.currentPage, items.size, isLoading) }.collect { (page, count, loading) ->
             items.getOrNull(page)?.let { current ->
                 seenIds.value.add(current.videoId)
+                UsageTracker.videoViewed(current.videoId)
                 prefs.edit().putStringSet("seenIds", seenIds.value.toSet()).apply()
             }
             if (page >= count - 2) {
@@ -327,7 +494,7 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
+                    .background(themeColor("feed_bg"))
             ) {
                 Column(modifier = Modifier.fillMaxSize().padding(top = 56.dp)) { MusicScreen(searchOnly = true) }
                 IconButton(
@@ -336,7 +503,7 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
                         .align(Alignment.TopEnd)
                         .padding(16.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Schließen", tint = Color.White)
+                    Icon(Icons.Default.Close, contentDescription = tr("Schließen"), tint = themeColor("feed_text"))
                 }
             }
         }
@@ -345,25 +512,57 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(themeColor("feed_bg"))
     ) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .zIndex(10f)
+                                .statusBarsPadding()
+                                .padding(top = 4.dp)
+                        ) {
+                            Text(
+                                text = "Allgemein",
+                                color = if (feedMode == "all") themeColor("feed_text") else themeColor("feed_muted"),
+                                fontWeight = if (feedMode == "all") FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .clickable {
+                                        if (feedMode != "all") feedMode = "all"
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Text(
+                                text = "For You",
+                                color = if (feedMode == "foryou") themeColor("feed_text") else themeColor("feed_muted"),
+                                fontWeight = if (feedMode == "foryou") FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .clickable {
+                                        if (feedMode != "foryou") feedMode = "foryou"
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+
                         IconButton(
                             onClick = { showMusicSearch = true },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .zIndex(10f)
-                                .padding(top = 48.dp, end = 16.dp)
+                                .padding(top = 84.dp, end = 16.dp)
                         ) {
                             Icon(
                                 Icons.Default.Search,
-                                contentDescription = "Suche",
-                                tint = Color.White
+                                contentDescription = tr("Suche"),
+                                tint = themeColor("feed_text")
                             )
                         }
 if (items.isEmpty() && !isLoading) {
             Text(
                 text = errorMessage ?: "Keine neuen passenden Videos gefunden. Bitte erneut aktualisieren.",
-                color = Color.White,
+                color = themeColor("feed_text"),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -375,9 +574,9 @@ if (items.isEmpty() && !isLoading) {
                 modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator(color = themeColor("feed_text"))
                 Spacer(Modifier.height(8.dp))
-                Text("Lade Videos...", color = Color.White)
+                Text(tr("Lade Videos..."), color = themeColor("feed_text"))
             }
         } else {
             VerticalPager(
@@ -410,14 +609,14 @@ if (items.isEmpty() && !isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black)
+                            .background(themeColor("feed_bg"))
                             .statusBarsPadding()
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fillMaxSize()
-                                .background(Color.Black)
+                                .background(themeColor("feed_bg"))
                         ) {
                             if (isCurrentPage) {
                                 AndroidView(
@@ -517,7 +716,7 @@ update = { webView ->
                             Icon(
                                 imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = "Like",
-                                tint = if (liked) Color.Red else Color.White,
+                                tint = if (liked) Color.Red else themeColor("feed_text"),
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -530,7 +729,7 @@ update = { webView ->
                         ) {
                             Text(
                                 text = item.artist,
-                                color = Color.White,
+                                color = themeColor("feed_text"),
                                 style = MaterialTheme.typography.titleLarge
                             )
 
@@ -538,7 +737,7 @@ update = { webView ->
 
                             Text(
                                 text = item.views,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = themeColor("feed_text").copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
 
@@ -546,7 +745,7 @@ update = { webView ->
 
                             Text(
                                 text = item.releaseDate,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = themeColor("feed_text").copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

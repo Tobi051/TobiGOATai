@@ -1,0 +1,108 @@
+package de.du.tobigoatai
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+object WebSearch {
+    data class Result(
+        val answer: String,
+        val sourceUrl: String,
+        val sourceName: String
+    )
+
+    fun search(query: String): Result {
+        val google = try {
+            searchGoogle(query)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (google != null && google.answer.isNotBlank()) {
+            return google
+        }
+
+        return searchDuckDuckGo(query)
+    }
+
+    private fun searchGoogle(query: String): Result {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = URL("https://www.google.com/search?q=$encoded&hl=de&num=8")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 10000
+        conn.readTimeout = 20000
+        conn.setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+        )
+        conn.setRequestProperty("Accept-Language", "de-DE,de;q=0.9")
+
+        val code = conn.responseCode
+        val html = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+
+        if (code !in 200..299) {
+            error("Google nicht erreichbar: HTTP $code")
+        }
+
+        val snippets = Regex("<div[^>]*class=\"[^\"]*BNeawe[^\"]*\"[^>]*>(.*?)</div>")
+            .findAll(html)
+            .map { it.groupValues[1] }
+            .map { it.replace(Regex("<[^>]*>"), " ") }
+            .map { it.replace("&nbsp;", " ") }
+            .map { it.replace("&amp;", "&") }
+            .map { it.replace("&quot;", "\"") }
+            .map { it.replace("&#39;", "'") }
+            .map { it.replace(Regex("\\s+"), " ").trim() }
+            .filter { it.length > 40 }
+            .take(3)
+            .toList()
+
+        if (snippets.isEmpty()) {
+            error("Google hat keine lesbaren Ergebnisse geliefert.")
+        }
+
+        return Result(
+            answer = snippets.joinToString("\n\n"),
+            sourceUrl = "https://www.google.com/search?q=$encoded",
+            sourceName = "Google"
+        )
+    }
+
+    private fun searchDuckDuckGo(query: String): Result {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = URL("https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1&skip_disambig=1")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 10000
+        conn.readTimeout = 20000
+
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+
+        if (code !in 200..299) {
+            error("Websuche fehlgeschlagen: HTTP $code")
+        }
+
+        val json = JSONObject(text)
+        val answer = json.optString("AbstractText")
+            .ifBlank { json.optString("Answer") }
+            .ifBlank { json.optString("Definition") }
+
+        val sourceUrl = json.optString("AbstractURL")
+            .ifBlank { json.optString("FirstURL") }
+
+        val sourceName = try {
+            URL(sourceUrl).host
+        } catch (e: Exception) {
+            "DuckDuckGo"
+        }
+
+        return Result(answer, sourceUrl, sourceName)
+    }
+}

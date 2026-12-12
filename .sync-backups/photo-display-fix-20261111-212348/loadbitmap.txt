@@ -1,0 +1,29 @@
+    fun loadBitmap(token: String, photoUrl: String): Bitmap {
+        val expected = ServerApi.baseUrl.trimEnd('/') + IMAGE_PATH
+        require(photoUrl == expected || photoUrl.startsWith("$expected?")) {
+            "Ungueltige Profilbildadresse."
+        }
+
+        val conn = URL(photoUrl).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15000
+            conn.readTimeout = 60000
+            conn.instanceFollowRedirects = false
+            conn.setRequestProperty("Authorization", "Bearer $token")
+
+            val status = conn.responseCode
+            check(status == 200) {
+                "Profilbild konnte nicht geladen werden: HTTP $status"
+            }
+
+            val bitmap = conn.inputStream.use {
+                BitmapFactory.decodeStream(it)
+            }
+
+            checkNotNull(bitmap) { "Profilbild konnte nicht dekodiert werden." }
+            return bitmap
+        } finally {
+            conn.disconnect()
+        }
+    }
+

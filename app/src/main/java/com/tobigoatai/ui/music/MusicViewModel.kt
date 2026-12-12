@@ -1,8 +1,9 @@
 package com.tobigoatai.ui.music
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -22,14 +23,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.random.Random
-
 data class YouTubeSearchResponse(val items: List<YouTubeItem>? = null)
 data class YouTubeItem(val id: YouTubeItemId? = null, val snippet: YouTubeSnippet? = null)
 data class YouTubeItemId(val videoId: String? = null)
 data class YouTubeSnippet(val title: String? = null, val channelTitle: String? = null, val thumbnails: YouTubeThumbnails? = null)
 data class YouTubeThumbnails(val high: YouTubeThumbnail? = null, val medium: YouTubeThumbnail? = null)
 data class YouTubeThumbnail(val url: String? = null)
-
 data class SearchResult(
     val id: String,
     val title: String,
@@ -41,7 +40,6 @@ data class SearchResult(
     val source: String = "Audius",
     val youtubeVideoId: String? = null
 )
-
 data class MusicUiState(
     val query: String = "",
     val results: List<SearchResult> = emptyList(),
@@ -63,35 +61,27 @@ data class MusicUiState(
     val videoOnly: Boolean = false,
     val musicOnly: Boolean = false
 )
-
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
-
     private val _showSongSearch = MutableStateFlow(false)
     val showSongSearch: StateFlow<Boolean> = _showSongSearch.asStateFlow()
-
     fun openSongSearch() {
         _showSongSearch.value = true
     }
-
     fun closeSongSearch() {
         _showSongSearch.value = false
     }
-
     private val exoPlayer = ExoPlayer.Builder(application).build()
     private val _uiState = MutableStateFlow(MusicUiState())
     val uiState: StateFlow<MusicUiState> = _uiState
-
     private val gson = Gson()
     private val audiusApi = "https://api.audius.co/v1"
     private val jamendoClientId = "664e228b"
     private val youtubeApiKey = "AIzaSyCofh2Ah3kgL7roQWMIfrJYv4SPUfsepVc"
     private val musicDir = File(application.filesDir, "music").apply { mkdirs() }
     private val downloadsFile = File(application.filesDir, "downloads.json")
-
-    private val likedSongs = MusicPrefs.loadLiked(application)
-    private val playlists = MusicPrefs.loadPlaylists(application)
+    private val likedSongs = mutableListOf<SavedSong>()
+    private val playlists = mutableMapOf<String, MutableList<SavedSong>>()
     private val downloadedSongs = loadDownloads()
-
     init {
         _uiState.value = _uiState.value.copy(
             likedSongs = likedSongs.toList(),
@@ -99,7 +89,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             downloadedSongs = downloadedSongs.toList(),
             downloadedIds = downloadedSongs.map { it.id }.toSet()
         )
-
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
@@ -107,14 +96,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         })
-
         viewModelScope.launch {
             while (true) {
                 delay(500)
-
                 val position = exoPlayer.currentPosition
                 val duration = exoPlayer.duration
-
                 _uiState.value = _uiState.value.copy(
                     positionMs = if (position > 0) position else 0L,
                     durationMs = if (duration > 0) duration else 0L
@@ -122,7 +108,233 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+    private var musicAccountId: String? = null
+    private var musicAccountToken: String? = null
+    private var musicAccountReady = false
+    private val musicOperations = kotlinx.coroutines.sync.Mutex()
+    init {
+        viewModelScope.launch {
+            de.du.tobigoatai.ServerApi.authChanges.collectLatest { token ->
+                musicAccountReady = false
+                musicAccountId = null
+                musicAccountToken = token
+                exoPlayer.stop()
+                YouTubePlayerBridge.requestedVideoId.value = null
+                likedSongs.clear()
+                playlists.clear()
+                _uiState.value = _uiState.value.copy(
+                    likedSongs = emptyList(),
+                    playlists = emptyMap(),
+                    queue = emptyList(),
+                    queueIndex = -1,
+                    currentPlayingId = null,
+                    isPlaying = false,
+                    positionMs = 0L,
+                    durationMs = 0L,
+                    query = "",
+                    results = emptyList(),
+                    error = null
+                )
+                if (token != null) {
+                    try {
+                        val profile = withContext(Dispatchers.IO) {
+                            de.du.tobigoatai.ServerApi.getProfile(token)
+                        }
+                        if (de.du.tobigoatai.ServerApi.authToken != token) {
+                            return@collectLatest
+                        }
+                        val userId = profile.getString("id")
+                        check(userId.isNotBlank()) { "Benutzer-ID fehlt." }
+                        musicAccountId = userId
+                        likedSongs.addAll(
+                            MusicAccountCache.loadLiked(getApplication(), userId)
+                        )
+                        MusicAccountCache.loadPlaylists(
+                            getApplication(),
+                            userId
+                        ).forEach { (name, songs) ->
+                            playlists[name] = songs.toMutableList()
+                        }
+                        publishAccountMusic()
+                        val loaded = withContext(Dispatchers.IO) {
+                            Pair(
+                                MusicSyncApi.getLikedSongs(token),
+                                MusicSyncApi.getPlaylists(token)
+                            )
+                        }
+                        if (de.du.tobigoatai.ServerApi.authToken != token) {
+                            return@collectLatest
+                        }
+                        val migrated = migrateLegacyMusic(token, userId)
 
+                        if (migrated) {
+                            val refreshed = withContext(Dispatchers.IO) {
+                                Pair(
+                                    MusicSyncApi.getLikedSongs(token),
+                                    MusicSyncApi.getPlaylists(token)
+                                )
+                            }
+
+                            if (de.du.tobigoatai.ServerApi.authToken != token) {
+                                return@collectLatest
+                            }
+
+                            applyServerMusic(refreshed.first, refreshed.second)
+                        } else {
+                            applyServerMusic(loaded.first, loaded.second)
+                        }
+
+                        musicAccountReady = true
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (de.du.tobigoatai.ServerApi.authToken == token) {
+                            _uiState.value = _uiState.value.copy(
+                                error = "Musikdaten konnten nicht geladen werden: ${e.message}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private fun publishAccountMusic() {
+        _uiState.value = _uiState.value.copy(
+            likedSongs = likedSongs.toList(),
+            playlists = playlists.mapValues { it.value.toList() }
+        )
+    }
+    private fun applyServerMusic(
+        serverLikes: List<SavedSong>,
+        serverPlaylists: List<ServerMusicPlaylist>
+    ) {
+        likedSongs.clear()
+        likedSongs.addAll(serverLikes)
+        playlists.clear()
+        serverPlaylists.forEach {
+            playlists[it.name] = it.songs.toMutableList()
+        }
+        val userId = musicAccountId
+            ?: error("Kein aktives Musikkonto.")
+        MusicAccountCache.save(
+            getApplication(),
+            userId,
+            likedSongs.toList(),
+            playlists.mapValues { it.value.toList() }
+        )
+        publishAccountMusic()
+    }
+    private fun savedSong(song: SearchResult): SavedSong {
+        return SavedSong(
+            id = song.id,
+            title = song.title,
+            artist = song.artist,
+            thumbnail = song.thumbnail,
+            audioUrl = song.audioUrl,
+            downloadUrl = song.downloadUrl,
+            source = song.source,
+            youtubeVideoId = song.youtubeVideoId,
+            isDownloadable = song.isDownloadable
+        )
+    }
+    private fun changeAccountMusic(action: (String) -> Unit) {
+        val token = musicAccountToken
+        val userId = musicAccountId
+        if (
+            token == null ||
+            userId == null ||
+            !musicAccountReady ||
+            de.du.tobigoatai.ServerApi.authToken != token
+        ) {
+            _uiState.value = _uiState.value.copy(
+                error = "Musikdaten noch nicht bereit. Bitte gegebenenfalls erneut anmelden."
+            )
+            return
+        }
+        viewModelScope.launch {
+            musicOperations.withLock {
+                if (
+                    de.du.tobigoatai.ServerApi.authToken != token ||
+                    musicAccountId != userId
+                ) return@withLock
+                var sent = false
+                try {
+                    val loaded = withContext(Dispatchers.IO) {
+                        action(token)
+                        sent = true
+                        Pair(
+                            MusicSyncApi.getLikedSongs(token),
+                            MusicSyncApi.getPlaylists(token)
+                        )
+                    }
+                    if (
+                        de.du.tobigoatai.ServerApi.authToken == token &&
+                        musicAccountId == userId
+                    ) {
+                        applyServerMusic(loaded.first, loaded.second)
+                        _uiState.value = _uiState.value.copy(error = null)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (
+                        de.du.tobigoatai.ServerApi.authToken == token &&
+                        musicAccountId == userId
+                    ) {
+                        _uiState.value = _uiState.value.copy(
+                            error = if (sent) {
+                                "Server hat die Aenderung angenommen, aber das Neuladen ist fehlgeschlagen: ${e.message}"
+                            } else {
+                                "Musikaenderung nicht bestaetigt: ${e.message}"
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+    private suspend fun migrateLegacyMusic(
+        token: String,
+        userId: String
+    ): Boolean {
+        val context: Application = getApplication()
+        if (MusicAccountCache.isLegacyMigrated(context, userId)) {
+            return false
+        }
+        val legacyLikes = MusicPrefs.loadLiked(context)
+        val legacyPlaylists = MusicPrefs.loadPlaylists(context)
+        if (legacyLikes.isEmpty() && legacyPlaylists.isEmpty()) {
+            MusicAccountCache.markLegacyMigrated(context, userId)
+            return false
+        }
+        withContext(Dispatchers.IO) {
+            val serverLikes = MusicSyncApi.getLikedSongs(token)
+            val existingLikeIds = serverLikes.map { it.id }.toSet()
+            legacyLikes.forEach { song ->
+                if (song.id !in existingLikeIds) {
+                    MusicSyncApi.addLike(token, song)
+                }
+            }
+            val serverPlaylists = MusicSyncApi.getPlaylists(token)
+            legacyPlaylists.forEach { (name, songs) ->
+                val existing = serverPlaylists.firstOrNull { it.name == name }
+                if (existing == null) {
+                    MusicSyncApi.createPlaylist(token, name)
+                }
+                val current = MusicSyncApi.getPlaylists(token)
+                    .firstOrNull { it.name == name }
+                    ?: error("Playlist konnte nicht erstellt werden.")
+                val existingSongIds = current.songs.map { it.id }.toSet()
+                songs.forEach { song ->
+                    if (song.id !in existingSongIds) {
+                        MusicSyncApi.addToPlaylist(token, name, song)
+                    }
+                }
+            }
+        }
+        MusicAccountCache.markLegacyMigrated(context, userId)
+        return true
+    }
     private fun loadDownloads(): MutableList<SavedSong> {
         return if (downloadsFile.exists()) {
             try {
@@ -136,33 +348,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             mutableListOf()
         }
     }
-
     fun onQueryChange(query: String) {
         _uiState.value = _uiState.value.copy(query = query)
     }
-
     fun search() {
         val q = _uiState.value.query.trim()
-
         val previousYouTubeResults = _uiState.value.results.filter { it.source == "YouTube" }
         var youtubeError: String? = null
         if (q.isEmpty()) return
-
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
-
             val audiusSongs = try {
                 fetchAudius(q)
             } catch (e: Exception) {
                 emptyList()
             }
-
             val jamendoSongs = try {
                 fetchJamendo(q)
             } catch (e: Exception) {
                 emptyList()
             }
-
             val youTubeSongs = if (_uiState.value.musicOnly) {
                 emptyList()
             } else {
@@ -173,21 +378,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     previousYouTubeResults
                 }
             }
-
             val combined = audiusSongs + jamendoSongs + youTubeSongs
-
             val filtered = when {
                 _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" }
                 _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" }
                 else -> combined
             }
-
             val finalSongs = if (_uiState.value.onlyDownloadable) {
                 filtered.filter { it.isDownloadable }
             } else {
                 filtered
             }
-
             _uiState.value = _uiState.value.copy(
                 results = finalSongs,
                 isSearching = false,
@@ -195,7 +396,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
-
     private suspend fun fetchYouTube(q: String): List<SearchResult> {
         return withContext(Dispatchers.IO) {
             val encoded = URLEncoder.encode(q, "UTF-8")
@@ -216,19 +416,15 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
             }?.filter { it.youtubeVideoId?.isNotBlank() == true } ?: emptyList()
         }
     }
-
     private suspend fun fetchAudius(q: String): List<SearchResult> {
         return withContext(Dispatchers.IO) {
             val encoded = URLEncoder.encode(q, "UTF-8")
             var url = "$audiusApi/tracks/search?query=$encoded&limit=30"
-
             if (_uiState.value.onlyDownloadable) {
                 url += "&only_downloadable=true"
             }
-
             val conn = URL(url).openConnection() as java.net.HttpURLConnection; conn.connectTimeout = 15000; conn.readTimeout = 15000; conn.connect(); val code = conn.responseCode; val json = if (code == 200) conn.inputStream.bufferedReader().readText() else conn.errorStream?.bufferedReader()?.readText() ?: ""; if (code != 200) throw RuntimeException("YouTube HTTP " + code + ": " + json)
             val response = gson.fromJson(json, AudiusSearchResponse::class.java)
-
             response.data?.map { track ->
                 SearchResult(
                     id = track.id ?: "",
@@ -242,24 +438,18 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
             }?.filter { it.id.isNotBlank() } ?: emptyList()
         }
     }
-
     private suspend fun fetchJamendo(q: String): List<SearchResult> {
         return withContext(Dispatchers.IO) {
             val encoded = URLEncoder.encode(q, "UTF-8")
             val url = "https://api.jamendo.com/v3.0/tracks/?client_id=$jamendoClientId&format=json&limit=30&search=$encoded&audioformat=mp32&audiodlformat=mp32"
-
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.setRequestProperty("User-Agent", "TobiGOATai")
             connection.connect()
-
             val json = connection.inputStream.bufferedReader().readText()
             connection.disconnect()
-
             val response = gson.fromJson(json, JamendoResponse::class.java)
-
             response.results?.map { track ->
                 val downloadable = track.audiodownloadAllowed == true && !track.audiodownload.isNullOrBlank()
-
                 SearchResult(
                     id = "jamendo_${track.id}",
                     title = track.name ?: "Unbekannter Titel",
@@ -273,7 +463,6 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
             }?.filter { it.id.isNotBlank() && !it.audioUrl.isNullOrBlank() } ?: emptyList()
         }
     }
-
     fun toggleVideoOnly() {
         val newState = !_uiState.value.videoOnly
         _uiState.value = _uiState.value.copy(
@@ -282,7 +471,6 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
         )
         if (_uiState.value.query.isNotBlank()) search()
     }
-
     fun toggleMusicOnly() {
         val newState = !_uiState.value.musicOnly
         _uiState.value = _uiState.value.copy(
@@ -291,61 +479,79 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
         )
         if (_uiState.value.query.isNotBlank()) search()
     }
-
     fun toggleOnlyDownloadable() {
         _uiState.value = _uiState.value.copy(
             onlyDownloadable = !_uiState.value.onlyDownloadable
         )
-
         if (_uiState.value.query.isNotBlank()) {
             search()
         }
     }
-
     fun play(song: SearchResult) {
-        if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false)
+        if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
             return
         }
         val results = _uiState.value.results
         var queue = results
         var index = queue.indexOfFirst { it.id == song.id }
-
         if (index < 0) {
             queue = listOf(song)
             index = 0
         }
-
         if (_uiState.value.shuffle) {
             queue = results.shuffled(Random(System.currentTimeMillis()))
             queue = listOf(song) + queue.filter { it.id != song.id }
             index = 0
         }
-
         _uiState.value = _uiState.value.copy(
             queue = queue,
             queueIndex = index,
             currentPlayingId = song.id
         )
-
         startPlayback(song)
     }
-
-    fun playSaved(song: SavedSong) {
-        play(
-            SearchResult(
-                id = song.id,
-                title = song.title,
-                artist = song.artist,
-                thumbnail = song.thumbnail
-            )
+    private fun savedToSearchResult(song: SavedSong): SearchResult {
+        val source = song.source?.takeIf { it.isNotBlank() } ?: when {
+            song.id.startsWith("youtube_") -> "YouTube"
+            song.id.startsWith("jamendo_") -> "Jamendo"
+            else -> "Audius"
+        }
+        val youtubeId = song.youtubeVideoId?.takeIf { it.isNotBlank() }
+            ?: if (source == "YouTube") song.id.removePrefix("youtube_") else null
+        val audioUrl = song.audioUrl?.takeIf { it.isNotBlank() }
+            ?: if (source == "Audius") "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai" else null
+        return SearchResult(
+            id = song.id,
+            title = song.title,
+            artist = song.artist,
+            thumbnail = song.thumbnail,
+            audioUrl = audioUrl,
+            downloadUrl = song.downloadUrl,
+            isDownloadable = song.isDownloadable,
+            source = source,
+            youtubeVideoId = youtubeId
         )
     }
 
+    fun playSaved(song: SavedSong) {
+        val sr = savedToSearchResult(song)
+        var queue = likedSongs.map { savedToSearchResult(it) }
+        var index = queue.indexOfFirst { it.id == sr.id }
+        if (index < 0) {
+            queue = queue + sr
+            index = queue.size - 1
+        }
+        _uiState.value = _uiState.value.copy(
+            queue = queue,
+            queueIndex = index,
+            currentPlayingId = sr.id
+        )
+        playFromQueue(index)
+    }
     fun playDownloaded(song: SavedSong) {
         playSaved(song)
     }
-
     private fun startPlayback(song: SearchResult) {
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
@@ -353,135 +559,138 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
         } else {
             song.audioUrl
         }
-
         if (audioUri.isNullOrBlank()) {
             _uiState.value = _uiState.value.copy(
                 error = "Dieser Song kann momentan nicht abgespielt werden."
             )
             return
         }
-
         try {
             exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(audioUri)))
             exoPlayer.prepare()
             exoPlayer.play()
-            _uiState.value = _uiState.value.copy(isPlaying = true)
+            _uiState.value = _uiState.value.copy(isPlaying = true).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(true) }
         } catch (e: Exception) {
             _uiState.value = _uiState.value.copy(
                 error = e.message ?: "Wiedergabe fehlgeschlagen"
             )
         }
     }
-
     fun togglePlayPause() {
         if (exoPlayer.isPlaying) {
             exoPlayer.pause()
-            _uiState.value = _uiState.value.copy(isPlaying = false)
+            _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
         } else {
             exoPlayer.play()
-            _uiState.value = _uiState.value.copy(isPlaying = true)
+            _uiState.value = _uiState.value.copy(isPlaying = true).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(true) }
         }
     }
-
     fun seekToFraction(fraction: Float) {
         val duration = exoPlayer.duration
-
         if (duration > 0) {
             val target = (duration * fraction).toLong()
             exoPlayer.seekTo(target)
             _uiState.value = _uiState.value.copy(positionMs = target)
         }
     }
-
+    fun playPlaylistSongs(songs: List<SavedSong>, startIndex: Int = 0, shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        var list = songs.map { savedToSearchResult(it) }
+        if (shuffle) list = list.shuffled(Random(System.currentTimeMillis()))
+        val idx = if (shuffle) 0 else startIndex.coerceIn(0, list.size - 1)
+        _uiState.value = _uiState.value.copy(
+            queue = list,
+            queueIndex = idx,
+            currentPlayingId = list[idx].id,
+            shuffle = shuffle
+        )
+        playFromQueue(idx)
+    }
+    private fun playFromQueue(index: Int) {
+        val state = _uiState.value
+        val song = state.queue.getOrNull(index) ?: return
+        _uiState.value = state.copy(queueIndex = index, currentPlayingId = song.id)
+        if (song.source == "YouTube") {
+            exoPlayer.pause()
+            _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+            YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
+            return
+        }
+        startPlayback(song)
+    }
     fun playNext() {
         val state = _uiState.value
-
         if (state.queueIndex + 1 < state.queue.size) {
-            play(state.queue[state.queueIndex + 1])
+            playFromQueue(state.queueIndex + 1)
         }
     }
-
     fun playPrevious() {
         val state = _uiState.value
-
         if (state.queueIndex - 1 >= 0) {
-            play(state.queue[state.queueIndex - 1])
+            playFromQueue(state.queueIndex - 1)
         }
     }
-
     fun toggleShuffle() {
         val state = _uiState.value
         val newShuffle = !state.shuffle
-
         _uiState.value = state.copy(shuffle = newShuffle)
-
         if (newShuffle && state.queue.isNotEmpty()) {
             val current = state.queue.getOrNull(state.queueIndex) ?: return
             val rest = state.queue
                 .filter { it.id != current.id }
                 .shuffled(Random(System.currentTimeMillis()))
-
             _uiState.value = _uiState.value.copy(
                 queue = listOf(current) + rest,
                 queueIndex = 0
             )
         }
     }
-
     fun download(song: SearchResult) {
         val file = File(musicDir, "${song.id}.mp3")
-
         if (file.exists()) return
-
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isDownloadingId = song.id)
-
             try {
                 withContext(Dispatchers.IO) {
                     val url = when (song.source) {
                         "Jamendo" -> song.downloadUrl
                         else -> "$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai"
                     }
-
                     if (url.isNullOrBlank()) {
                         throw Exception("Download nicht möglich.")
                     }
-
                     val connection = URL(url).openConnection() as HttpURLConnection
                     connection.setRequestProperty("User-Agent", "TobiGOATai")
                     connection.connect()
-
                     val code = connection.responseCode
-
                     if (code != HttpURLConnection.HTTP_OK) {
                         val errorStream = connection.errorStream
                         val errorText = errorStream?.bufferedReader()?.readText() ?: ""
                         connection.disconnect()
                         throw Exception("Download nicht möglich (HTTP $code). $errorText")
                     }
-
                     connection.inputStream.use { input ->
                         FileOutputStream(file).use { output ->
                             input.copyTo(output)
                         }
                     }
-
                     connection.disconnect()
                 }
-
                 val saved = SavedSong(
                     id = song.id,
                     title = song.title,
                     artist = song.artist,
-                    thumbnail = song.thumbnail
+            thumbnail = song.thumbnail,
+            audioUrl = song.audioUrl,
+            downloadUrl = song.downloadUrl,
+            source = song.source,
+            youtubeVideoId = song.youtubeVideoId,
+            isDownloadable = song.isDownloadable
                 )
-
                 if (downloadedSongs.none { it.id == song.id }) {
                     downloadedSongs.add(saved)
                 }
-
                 saveDownloads(getApplication(), downloadedSongs)
-
                 _uiState.value = _uiState.value.copy(
                     isDownloadingId = null,
                     downloadedIds = downloadedSongs.map { it.id }.toSet(),
@@ -489,7 +698,6 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
                 )
             } catch (e: Exception) {
                 file.delete()
-
                 _uiState.value = _uiState.value.copy(
                     isDownloadingId = null,
                     error = e.message ?: "Download fehlgeschlagen"
@@ -497,7 +705,6 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
             }
         }
     }
-
     private fun saveDownloads(app: Application, songs: List<SavedSong>) {
         try {
             downloadsFile.writeText(gson.toJson(songs))
@@ -505,66 +712,48 @@ val url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&
             // Download bleibt trotzdem erhalten
         }
     }
-
     fun toggleLike(song: SearchResult) {
-        val app = getApplication<Application>()
-        val saved = SavedSong(
-            id = song.id,
-            title = song.title,
-            artist = song.artist,
-            thumbnail = song.thumbnail
-        )
-
-        if (song.id in likedSongs.map { it.id }) {
-            likedSongs.removeAll { it.id == song.id }
-        } else {
-            likedSongs.add(saved)
+        val saved = savedSong(song)
+        changeAccountMusic { token ->
+            val serverLikes = MusicSyncApi.getLikedSongs(token)
+            if (serverLikes.any { it.id == song.id }) {
+                MusicSyncApi.removeLike(token, song.id)
+            } else {
+                MusicSyncApi.addLike(token, saved)
+            }
         }
-
-        MusicPrefs.saveLiked(app, likedSongs)
-        _uiState.value = _uiState.value.copy(likedSongs = likedSongs.toList())
     }
-
     fun createPlaylist(name: String) {
-        if (name.isBlank()) return
-
-        val app = getApplication<Application>()
-        playlists[name] = mutableListOf()
-        MusicPrefs.savePlaylists(app, playlists)
-        _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        changeAccountMusic { token ->
+            MusicSyncApi.createPlaylist(token, trimmed)
+        }
     }
-
     fun addToPlaylist(playlist: String, song: SearchResult) {
-        val app = getApplication<Application>()
-        val saved = SavedSong(
-            id = song.id,
-            title = song.title,
-            artist = song.artist,
-            thumbnail = song.thumbnail
-        )
-
-        playlists.getOrPut(playlist) { mutableListOf() }.add(saved)
-        MusicPrefs.savePlaylists(app, playlists)
-        _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
+        val trimmed = playlist.trim()
+        if (trimmed.isBlank()) return
+        val saved = savedSong(song)
+        changeAccountMusic { token ->
+            MusicSyncApi.addToPlaylist(token, trimmed, saved)
+        }
     }
-
     fun deletePlaylist(name: String) {
-        val app = getApplication<Application>()
-        playlists.remove(name)
-        MusicPrefs.savePlaylists(app, playlists)
-        _uiState.value = _uiState.value.copy(playlists = playlists.toMap())
+        changeAccountMusic { token ->
+            val playlist = MusicSyncApi.getPlaylists(token)
+                .firstOrNull { it.name == name }
+                ?: error("Playlist nicht gefunden.")
+            MusicSyncApi.deletePlaylist(token, playlist.id)
+        }
     }
-
     override fun onCleared() {
         exoPlayer.release()
         super.onCleared()
     }
 }
-
 data class AudiusSearchResponse(
     val data: List<AudiusTrack>? = null
 )
-
 data class AudiusTrack(
     val id: String? = null,
     val title: String? = null,
@@ -573,34 +762,26 @@ data class AudiusTrack(
     val stream: AudiusStream? = null,
     @SerializedName("downloadable")
     val downloadable: Boolean? = false,
-
     @SerializedName("is_downloadable")
     val isDownloadable: Boolean? = false
 )
-
 data class AudiusStream(
     val url: String? = null
 )
-
 data class AudiusUser(
     val name: String? = null
 )
-
 data class AudiusArtwork(
     @SerializedName("150x150")
     val small: String? = null,
-
     @SerializedName("480x480")
     val medium: String? = null,
-
     @SerializedName("1000x1000")
     val large: String? = null
 )
-
 data class JamendoResponse(
     val results: List<JamendoTrack>? = null
 )
-
 data class JamendoTrack(
     val id: String? = null,
     val name: String? = null,

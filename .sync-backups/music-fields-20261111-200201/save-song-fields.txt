@@ -1,0 +1,6 @@
+            thumbnail = song.thumbnail,
+            audioUrl = song.audioUrl,
+            downloadUrl = song.downloadUrl,
+            source = song.source,
+            youtubeVideoId = song.youtubeVideoId,
+            isDownloadable = song.isDownloadable

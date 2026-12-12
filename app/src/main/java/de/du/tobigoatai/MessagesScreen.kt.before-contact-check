@@ -1,0 +1,596 @@
+package de.du.tobigoatai
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
+
+private const val BASE_URL = "https://bullion-crested-five.ngrok-free.dev"
+
+private data class FriendUser(
+    val id: String,
+    val displayName: String,
+    val username: String
+)
+
+private data class FriendRequest(
+    val id: String,
+    val userId: String,
+    val displayName: String,
+    val username: String
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MessagesScreen(viewModel: ChatViewModel) {
+    val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    var showUserSearch by remember { mutableStateOf(false) }
+    var userQuery by remember { mutableStateOf("") }
+    var userResults by remember { mutableStateOf(listOf<Pair<String, String>>()) }
+    var openUserId by remember { mutableStateOf("") }
+    var selectedChatUserId by remember { mutableStateOf("") }
+    var selectedChatName by remember { mutableStateOf("") }
+    var chatNotice by remember { mutableStateOf("") }
+
+    var friends by remember { mutableStateOf(listOf<FriendUser>()) }
+    var incomingRequests by remember { mutableStateOf(listOf<FriendRequest>()) }
+    var outgoingRequests by remember { mutableStateOf(listOf<FriendRequest>()) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var statusMessage by remember { mutableStateOf("") }
+
+    if (selectedChatUserId.isNotBlank()) {
+        LocalPrivateChatScreen(
+            viewModel = viewModel,
+            peerId = selectedChatUserId,
+            name = selectedChatName,
+            onBack = {
+                selectedChatUserId = String()
+                selectedChatName = String()
+                chatNotice = String()
+            }
+        )
+        return
+    }
+    if (openUserId.isNotBlank()) {
+        return PublicProfileScreen(viewModel, openUserId)
+    }
+
+    LaunchedEffect(userQuery, state.authToken) {
+        val q = userQuery.trim()
+        val token = state.authToken.orEmpty()
+        if (q.isBlank() || token.isBlank()) {
+            userResults = emptyList()
+            return@LaunchedEffect
+        }
+        try {
+            userResults = withContext(Dispatchers.IO) {
+                val url = URL("$BASE_URL/api/people/search?q=" + URLEncoder.encode(q, "UTF-8"))
+                val conn = url.openConnection() as HttpURLConnection
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                conn.setRequestProperty("Authorization", "Bearer $token")
+                val text = conn.inputStream.bufferedReader().readText()
+                val arr = JSONObject(text).optJSONArray("users")
+                val out = mutableListOf<Pair<String, String>>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        out.add(item.optString("id") to item.optString("displayName"))
+                    }
+                }
+                out
+            }
+        } catch (e: Exception) {
+            userResults = emptyList()
+        }
+    }
+
+    LaunchedEffect(refreshKey, state.authToken) {
+        val token = state.authToken.orEmpty()
+        if (token.isBlank()) return@LaunchedEffect
+
+        try {
+            val friendsJson = withContext(Dispatchers.IO) {
+                httpGet("$BASE_URL/api/friends", token)
+            }
+
+            val friendsArray = JSONObject(friendsJson).optJSONArray("friends")
+            val loadedFriends = mutableListOf<FriendUser>()
+
+            if (friendsArray != null) {
+                for (i in 0 until friendsArray.length()) {
+                    val item = friendsArray.optJSONObject(i) ?: continue
+                    loadedFriends.add(
+                        FriendUser(
+                            id = item.optString("id"),
+                            displayName = item.optString("displayName"),
+                            username = item.optString("username")
+                        )
+                    )
+                }
+            }
+
+            friends = loadedFriends
+
+            val requestsJson = withContext(Dispatchers.IO) {
+                httpGet("$BASE_URL/api/friends/requests", token)
+            }
+
+            val requestsObject = JSONObject(requestsJson)
+            val incomingArray = requestsObject.optJSONArray("incoming")
+            val outgoingArray = requestsObject.optJSONArray("outgoing")
+
+            val loadedIncoming = mutableListOf<FriendRequest>()
+            val loadedOutgoing = mutableListOf<FriendRequest>()
+
+            if (incomingArray != null) {
+                for (i in 0 until incomingArray.length()) {
+                    val item = incomingArray.optJSONObject(i) ?: continue
+                    loadedIncoming.add(
+                        FriendRequest(
+                            id = item.optString("id"),
+                            userId = item.optString("userId"),
+                            displayName = item.optString("displayName"),
+                            username = item.optString("username")
+                        )
+                    )
+                }
+            }
+
+            if (outgoingArray != null) {
+                for (i in 0 until outgoingArray.length()) {
+                    val item = outgoingArray.optJSONObject(i) ?: continue
+                    loadedOutgoing.add(
+                        FriendRequest(
+                            id = item.optString("id"),
+                            userId = item.optString("userId"),
+                            displayName = item.optString("displayName"),
+                            username = item.optString("username")
+                        )
+                    )
+                }
+            }
+
+            incomingRequests = loadedIncoming
+            outgoingRequests = loadedOutgoing
+        } catch (e: Exception) {
+            statusMessage = "Freunde konnten nicht geladen werden."
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Nachrichten",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f)
+            )
+
+            IconButton(onClick = { showUserSearch = true }) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Person suchen"
+                )
+            }
+        }
+
+        if (statusMessage.isNotBlank()) {
+            Text(
+                text = statusMessage,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 16.dp)
+        ) {
+            item {
+                Text(
+                    text = "Freundschaftsanfragen",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            if (incomingRequests.isEmpty() && outgoingRequests.isEmpty()) {
+                item {
+                    Text(
+                        text = "Keine offenen Anfragen.",
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+
+            items(incomingRequests) { request ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(request.displayName)
+                        Text(
+                            text = "@" + request.username,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        Row(
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        statusMessage = ""
+                                        val result = withContext(Dispatchers.IO) {
+                                            httpPost(
+                                                "$BASE_URL/api/friends/accept/${request.id}",
+                                                token = state.authToken.orEmpty()
+                                            )
+                                        }
+                                        statusMessage = result
+                                        refreshKey++
+                                    }
+                                }
+                            ) {
+                                Text("Annehmen")
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        statusMessage = ""
+                                        val result = withContext(Dispatchers.IO) {
+                                            httpPost(
+                                                "$BASE_URL/api/friends/decline/${request.id}",
+                                                token = state.authToken.orEmpty()
+                                            )
+                                        }
+                                        statusMessage = result
+                                        refreshKey++
+                                    }
+                                }
+                            ) {
+                                Text("Ablehnen")
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(outgoingRequests) { request ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(request.displayName)
+                        Text(
+                            text = "Anfrage gesendet",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    statusMessage = ""
+                                    val result = withContext(Dispatchers.IO) {
+                                        httpDelete(
+                                            "$BASE_URL/api/friends/request/${request.id}",
+                                            token = state.authToken.orEmpty()
+                                        )
+                                    }
+                                    statusMessage = result
+                                    refreshKey++
+                                }
+                            }
+                        ) {
+                            Text("Zurückziehen")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = "Freunde (${friends.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
+
+            if (friends.isEmpty()) {
+                item {
+                    Text(
+                        text = "Noch keine Freunde.",
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+
+            items(friends) { friend ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            selectedChatName = friend.displayName
+                            chatNotice = ""
+                            selectedChatUserId = friend.id
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text("Schreiben")
+                    }
+
+                    TextButton(
+                        onClick = {
+                            openUserId = friend.id
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(friend.displayName)
+                            Text(
+                                text = "@" + friend.username,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showUserSearch) {
+        Dialog(onDismissRequest = { showUserSearch = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Person suchen", style = MaterialTheme.typography.titleMedium)
+
+                    OutlinedTextField(
+                        value = userQuery,
+                        onValueChange = { userQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        singleLine = true,
+                        placeholder = { Text("Name oder @name") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { }),
+                        trailingIcon = {
+                            IconButton(onClick = { }) {
+                                Icon(Icons.Filled.Search, contentDescription = "Suchen")
+                            }
+                        }
+                    )
+
+                    if (userResults.isEmpty()) {
+                        Text(
+                            "Keine Nutzer gefunden.",
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    } else {
+                        for (user in userResults) {
+                            TextButton(
+                                onClick = {
+                                    openUserId = user.first
+                                    showUserSearch = false
+                                }
+                            ) {
+                                Text(user.second)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FriendRequestButton(
+    viewModel: ChatViewModel,
+    userId: String
+) {
+    val state by viewModel.state.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    var friends by remember { mutableStateOf(false) }
+    var request by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(userId, state.authToken, refreshKey) {
+        val token = state.authToken.orEmpty()
+        if (token.isBlank() || userId.isBlank()) return@LaunchedEffect
+
+        try {
+            loading = true
+            val json = withContext(Dispatchers.IO) {
+                httpGet("$BASE_URL/api/friends/status/$userId", token)
+            }
+
+            val objectJson = JSONObject(json)
+            friends = objectJson.optBoolean("friends", false)
+
+            val requestObject = objectJson.optJSONObject("request")
+            request = if (requestObject != null) {
+                requestObject.optString("id") to requestObject.optBoolean("sentByMe", false)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            message = "Status konnte nicht geladen werden."
+        } finally {
+            loading = false
+        }
+    }
+
+    Column {
+        when {
+            friends -> {
+                Text("Ihr seid Freunde")
+            }
+
+            request != null && request!!.second -> {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            message = ""
+                            val result = withContext(Dispatchers.IO) {
+                                httpDelete(
+                                    "$BASE_URL/api/friends/request/${request!!.first}",
+                                    token = state.authToken.orEmpty()
+                                )
+                            }
+                            message = result
+                            refreshKey++
+                        }
+                    }
+                ) {
+                    Text("Anfrage zurückziehen")
+                }
+            }
+
+            request != null && !request!!.second -> {
+                Text("Anfrage erhalten")
+            }
+
+            else -> {
+                Button(
+                    enabled = !loading,
+                    onClick = {
+                        scope.launch {
+                            message = ""
+                            val result = withContext(Dispatchers.IO) {
+                                httpPost(
+                                    "$BASE_URL/api/friends/request/$userId",
+                                    token = state.authToken.orEmpty()
+                                )
+                            }
+                            message = result
+                            refreshKey++
+                        }
+                    }
+                ) {
+                    Text("Freund hinzufügen")
+                }
+            }
+        }
+
+        if (message.isNotBlank()) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+private fun httpGet(url: String, token: String): String {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = "GET"
+    connection.connectTimeout = 8000
+    connection.readTimeout = 8000
+    connection.setRequestProperty("Authorization", "Bearer $token")
+
+    return if (connection.responseCode in 200..299) {
+        connection.inputStream.bufferedReader().readText()
+    } else {
+        connection.errorStream?.bufferedReader()?.readText() ?: ""
+    }
+}
+
+private fun httpPost(url: String, token: String): String {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = "POST"
+    connection.connectTimeout = 8000
+    connection.readTimeout = 8000
+    connection.setRequestProperty("Authorization", "Bearer $token")
+    connection.setRequestProperty("Content-Type", "application/json")
+    connection.doOutput = true
+    connection.outputStream.write("{}".toByteArray())
+
+    return if (connection.responseCode in 200..299) {
+        connection.inputStream.bufferedReader().readText()
+    } else {
+        connection.errorStream?.bufferedReader()?.readText() ?: ""
+    }
+}
+
+private fun httpDelete(url: String, token: String): String {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.requestMethod = "DELETE"
+    connection.connectTimeout = 8000
+    connection.readTimeout = 8000
+    connection.setRequestProperty("Authorization", "Bearer $token")
+
+    return if (connection.responseCode in 200..299) {
+        connection.inputStream.bufferedReader().readText()
+    } else {
+        connection.errorStream?.bufferedReader()?.readText() ?: ""
+    }
+}

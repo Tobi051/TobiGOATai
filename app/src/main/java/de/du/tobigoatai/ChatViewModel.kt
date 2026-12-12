@@ -37,23 +37,28 @@ data class UiState(
     val selectedTab: String = "AI",
     val showSettings: Boolean = false,
     val language: String = "de",
-    val darkMode: Boolean = false,
+    val darkMode: Boolean = true,
     val chatBgColor: String = "#FFFFFF",
-    val rememberLogin: Boolean = false
+    val rememberLogin: Boolean = false,
+    val offlineMode: Boolean = false
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("tobigoatai", Application.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences(
+        "tobigoatai",
+        Application.MODE_PRIVATE
+    )
 
     private val _state = MutableStateFlow(
         UiState(
             language = prefs.getString("language", "de") ?: "de",
-            darkMode = prefs.getBoolean("darkMode", false),
+            darkMode = prefs.getBoolean("darkMode", true),
             chatBgColor = prefs.getString("chatBgColor", "#FFFFFF") ?: "#FFFFFF",
             rememberLogin = prefs.getBoolean("rememberLogin", false)
         )
     )
+
     val state: StateFlow<UiState> = _state
 
     private var selectedVideoUri: Uri? = null
@@ -61,48 +66,86 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val savedUser = prefs.getString("username", "") ?: ""
         val savedPass = prefs.getString("password", "") ?: ""
+        val savedToken = prefs.getString("authToken", null)
         val remember = prefs.getBoolean("rememberLogin", false)
 
         if (remember && savedUser.isNotBlank() && savedPass.isNotBlank()) {
-            login(savedUser, savedPass, remember = true)
+            if (savedToken.isNullOrBlank()) {
+                login(savedUser, savedPass, remember = true)
+            } else {
+                ServerApi.authToken = savedToken
+
+                _state.value = _state.value.copy(
+                    isLoggedIn = true,
+                    authToken = savedToken,
+                    username = savedUser,
+                    rememberLogin = true,
+                    offlineMode = true,
+                    error = null
+                )
+
+                trySilentLogin(savedUser, savedPass)
+            }
         }
     }
 
-    fun login(username: String, password: String, remember: Boolean = false) {
+    private fun trySilentLogin(
+        username: String,
+        password: String
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val token = ServerApi.login(username, password)
 
-                if (remember) {
-                    prefs.edit()
-                        .putString("username", username)
-                        .putString("password", password)
-                        .putBoolean("rememberLogin", true)
-                        .apply()
+                prefs.edit()
+                    .putString("authToken", token)
+                    .apply()
+
+                ServerApi.authToken = token
+
+                LikedVideosStore.init(getApplication<Application>())
+
+                try {
+                    LikedVideosStore.syncFromServer(token)
+                } catch (_: Throwable) {
                 }
 
                 _state.value = _state.value.copy(
                     isLoggedIn = true,
                     authToken = token,
                     username = username,
-                    isLoading = false,
-                    rememberLogin = remember
+                    offlineMode = false,
+                    error = null
                 )
-            } catch (t: Throwable) {
+            } catch (_: Throwable) {
                 _state.value = _state.value.copy(
-                    isLoading = false,
-                    error = "Login fehlgeschlagen: ${t.message}"
+                    isLoggedIn = true,
+                    offlineMode = true,
+                    error = "Offline angemeldet. Server ist derzeit nicht erreichbar."
                 )
             }
         }
     }
 
-    fun register(username: String, password: String, remember: Boolean = false) {
+    fun login(
+        username: String,
+        password: String,
+        remember: Boolean = false
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
+            _state.value = _state.value.copy(
+                isLoading = true,
+                error = null
+            )
+
             try {
-                val token = ServerApi.register(username, password)
+                val token = ServerApi.login(username, password)
+
+                ServerApi.authToken = token
+
+                prefs.edit()
+                    .putString("authToken", token)
+                    .apply()
 
                 if (remember) {
                     prefs.edit()
@@ -112,12 +155,110 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         .apply()
                 }
 
+                LikedVideosStore.init(getApplication<Application>())
+
+                try {
+                    LikedVideosStore.syncFromServer(token)
+                } catch (_: Throwable) {
+                }
+
                 _state.value = _state.value.copy(
                     isLoggedIn = true,
                     authToken = token,
                     username = username,
                     isLoading = false,
-                    rememberLogin = remember
+                    rememberLogin = remember,
+                    offlineMode = false,
+                    error = null
+                )
+            } catch (t: Throwable) {
+                val savedUser = prefs.getString("username", "") ?: ""
+                val savedPass = prefs.getString("password", "") ?: ""
+                val savedToken = prefs.getString("authToken", null)
+                val remember = prefs.getBoolean("rememberLogin", false)
+
+                val canUseOfflineLogin =
+                    remember &&
+                    savedToken.isNullOrBlank().not() &&
+                    username == savedUser &&
+                    password == savedPass
+
+                if (canUseOfflineLogin) {
+                    ServerApi.authToken = savedToken
+
+                    _state.value = _state.value.copy(
+                        isLoggedIn = true,
+                        authToken = savedToken,
+                        username = savedUser,
+                        isLoading = false,
+                        rememberLogin = true,
+                        offlineMode = true,
+                        error = "Offline angemeldet. Server ist derzeit nicht erreichbar."
+                    )
+                } else {
+                    val apiCode = (t as? ServerApi.ApiException)?.code
+                    val msg = t.message.orEmpty()
+                    val notFound = apiCode == 404 ||
+                        msg.contains("nicht gefunden", true) ||
+                        msg.contains("existiert nicht", true) ||
+                        msg.contains("not found", true) ||
+                        msg.contains("unbekannt", true)
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        error = if (notFound) {
+                            "Für diesen Benutzernamen existiert noch kein Konto. Bitte registriere dich zuerst."
+                        } else {
+                            "Login fehlgeschlagen: $msg"
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    fun register(
+        username: String,
+        password: String,
+        remember: Boolean = false
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.value = _state.value.copy(
+                isLoading = true,
+                error = null
+            )
+
+            try {
+                val token = ServerApi.register(username, password)
+
+                ServerApi.authToken = token
+
+                prefs.edit()
+                    .putString("authToken", token)
+                    .apply()
+
+                if (remember) {
+                    prefs.edit()
+                        .putString("username", username)
+                        .putString("password", password)
+                        .putBoolean("rememberLogin", true)
+                        .apply()
+                }
+
+                LikedVideosStore.init(getApplication<Application>())
+
+                try {
+                    LikedVideosStore.syncFromServer(token)
+                } catch (_: Throwable) {
+                }
+
+                _state.value = _state.value.copy(
+                    isLoggedIn = true,
+                    authToken = token,
+                    username = username,
+                    isLoading = false,
+                    rememberLogin = remember,
+                    offlineMode = false,
+                    error = null
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
@@ -129,6 +270,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        ServerApi.authToken = null
+        LikedVideosStore.clearSession()
+
+        prefs.edit()
+            .remove("authToken")
+            .apply()
+
         if (!_state.value.rememberLogin) {
             prefs.edit()
                 .remove("username")
@@ -144,7 +292,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             messages = emptyList(),
             input = "",
             showSettings = false,
-            selectedTab = "AI"
+            selectedTab = "AI",
+            offlineMode = false
         )
     }
 
@@ -187,6 +336,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val context = getApplication<Application>()
+
                 val text = if (fileName.endsWith(".pdf", ignoreCase = true)) {
                     context.contentResolver.openInputStream(uri)?.use { stream ->
                         PDDocument.load(stream).use { document ->
@@ -197,13 +347,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader()
                         ?.use { it.readText() }
                 }
+
                 _state.value = _state.value.copy(
                     attachedFileName = fileName,
                     attachedText = text?.take(120_000)
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
-                    error = "Datei konnte nicht gelesen werden: ${t.message}"
+                    error = tr("Datei konnte nicht gelesen werden:") + " ${t.message}"
                 )
             }
         }
@@ -218,16 +369,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun attachVideo(uri: Uri) {
         selectedVideoUri = uri
+
         viewModelScope.launch(Dispatchers.IO) {
-            _state.value = _state.value.copy(isLoading = true, error = null)
+            _state.value = _state.value.copy(
+                isLoading = true,
+                error = null
+            )
+
             try {
                 val context = getApplication<Application>()
+
                 val frames = VideoFrameExtractor.extractFrames(
                     context = context,
                     videoUri = uri,
                     frameCount = 6,
                     maxSide = 896
                 )
+
                 _state.value = _state.value.copy(
                     isLoading = false,
                     videoFrames = frames.map {
@@ -237,7 +395,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = "Video konnte nicht gelesen werden: ${t.message}"
+                    error = tr("Video konnte nicht gelesen werden:") + " ${t.message}"
                 )
             }
         }
@@ -246,14 +404,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun analyzeVideo(question: String) {
         val current = _state.value
         val frames = current.videoFrames
+
         if (frames.isEmpty() || !current.isLoggedIn || current.isLoading) return
 
         val prompt = buildString {
             appendLine("Ich habe aus einem Video ${frames.size} Bilder extrahiert.")
             appendLine("Die Bilder stammen von diesen Zeitpunkten:")
+
             frames.forEachIndexed { index, frame ->
-                appendLine("Bild ${index + 1}: ${"%.1f".format(frame.timeSeconds)} Sekunden")
+                appendLine(
+                    "Bild ${index + 1}: ${"%.1f".format(frame.timeSeconds)} Sekunden"
+                )
             }
+
             appendLine()
             appendLine("Aufgabe: $question")
             appendLine()
@@ -268,6 +431,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val answer = ServerApi.chat(current.authToken!!, prompt)
+
                 _state.value = _state.value.copy(
                     isLoading = false,
                     messages = _state.value.messages + ChatMessage(answer, false)
@@ -284,7 +448,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun trimVideo(startMs: Long, endMs: Long) {
         val context = getApplication<Application>()
         val uri = selectedVideoUri ?: return
-        _state.value = _state.value.copy(isExporting = true, error = null)
+
+        _state.value = _state.value.copy(
+            isExporting = true,
+            error = null
+        )
+
         VideoTrimmer.trim(
             context = context,
             inputUri = uri,
@@ -305,21 +474,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun send() {
+        fun send() {
         val current = _state.value
         val question = current.input.trim()
 
-        if (question.isEmpty() || !current.isLoggedIn || current.isLoading) return
-
-        val prompt = buildString {
-            current.attachedText?.let {
-                appendLine("Dokument:")
-                appendLine(it)
-                appendLine()
-            }
-            append("Frage: ")
-            append(question)
-        }
+        if (question.isEmpty() || current.isLoading) return
 
         _state.value = current.copy(
             input = "",
@@ -329,15 +488,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val answer = ServerApi.chat(current.authToken!!, prompt)
+                val web = de.du.tobigoatai.WebSearch.search(question)
+
+                val answer = if (web.answer.isNotBlank()) {
+                    buildString {
+                        appendLine(web.answer)
+                        appendLine()
+                        appendLine("Quelle: ${web.sourceName}")
+                    }
+                } else {
+                    "Keine Antwort gefunden. Formuliere die Frage bitte anders."
+                }
+
                 _state.value = _state.value.copy(
                     isLoading = false,
+                    error = null,
                     messages = _state.value.messages + ChatMessage(answer, false)
                 )
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = "Chat fehlgeschlagen: ${t.message}"
+                    error = "Google-Suche fehlgeschlagen: ${t.message}"
                 )
             }
         }

@@ -1,0 +1,17 @@
+                        val migrated = migrateLegacyMusic(token, userId)
+
+                        if (migrated) {
+                            val refreshed = withContext(Dispatchers.IO) {
+                                Pair(
+                                    MusicSyncApi.getLikedSongs(token),
+                                    MusicSyncApi.getPlaylists(token)
+                                )
+                            }
+
+                            if (de.du.tobigoatai.ServerApi.authToken != token) {
+                                return@collectLatest
+                            }
+
+                            applyServerMusic(refreshed.first, refreshed.second)
+                        }
+

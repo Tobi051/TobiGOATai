@@ -1,0 +1,4 @@
+            TextButton(onClick = { showPublicProfile = true }) {
+                Text("Öffentliches Profil ansehen")
+            }
+

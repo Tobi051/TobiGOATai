@@ -2,3 +2,9 @@
 .tobigoatai-signing/
 *.jks
 *.keystore
+
+# Build-Artefakte und APKs (werden vom CI gebaut)
+app/build/
+build/
+app-debug/
+*.apk

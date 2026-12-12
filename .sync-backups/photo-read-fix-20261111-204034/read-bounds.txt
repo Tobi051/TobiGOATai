@@ -1,0 +1,6 @@
+        val boundsStream = resolver.openInputStream(uri)
+            ?: error("Bild konnte nicht geoeffnet werden.")
+
+        boundsStream.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }

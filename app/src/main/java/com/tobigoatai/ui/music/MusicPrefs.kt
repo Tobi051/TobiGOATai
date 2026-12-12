@@ -8,7 +8,12 @@ data class SavedSong(
     val id: String,
     val title: String,
     val artist: String,
-    val thumbnail: String?
+    val thumbnail: String?,
+    val audioUrl: String? = null,
+    val downloadUrl: String? = null,
+    val source: String? = null,
+    val youtubeVideoId: String? = null,
+    val isDownloadable: Boolean = false
 )
 
 object MusicPrefs {

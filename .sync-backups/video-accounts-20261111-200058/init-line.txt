@@ -1,0 +1,1 @@
+                LikedVideosStore.init(getApplication<Application>())

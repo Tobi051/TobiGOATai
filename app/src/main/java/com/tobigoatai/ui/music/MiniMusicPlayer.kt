@@ -1,16 +1,28 @@
 package com.tobigoatai.ui.music
 
+import de.du.tobigoatai.tr
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -19,14 +31,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
+object MiniPlayerState {
+    var hidden by mutableStateOf(false)
+    var lastSongId: String? = null
+}
+
 @Composable
-fun MiniMusicPlayer(
+fun MiniMusicPlayerBody(
     viewModel: MusicViewModel,
     onOpenMusic: () -> Unit,
     onOpenSongSearch: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val currentSong = state.queue.getOrNull(state.queueIndex) ?: return
+
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var recordAngle by remember(currentSong.id) { mutableStateOf(0f) }
 
@@ -42,189 +60,238 @@ fun MiniMusicPlayer(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 2.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF171717))
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+        AsyncImage(
+            model = currentSong.thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clickable { onOpenMusic() }
-        ) {
-            IconButton(onClick = viewModel::togglePlayPause) {
-                Icon(
-                    if (state.isPlaying) Icons.Filled.Pause
-                    else Icons.Filled.PlayArrow,
-                    contentDescription = "Play oder Pause"
-                )
-            }
-
-            IconButton(onClick = viewModel::playPrevious) {
-                Icon(
-                    Icons.Filled.SkipPrevious,
-                    contentDescription = "Zurück"
-                )
-            }
-
-            IconButton(onClick = viewModel::playNext) {
-                Icon(
-                    Icons.Filled.SkipNext,
-                    contentDescription = "Nächster Song"
-                )
-            }
-
-            IconButton(onClick = viewModel::toggleShuffle) {
-                Icon(
-                    Icons.Filled.Shuffle,
-                    contentDescription = "Shuffle",
-                    tint = if (state.shuffle) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            IconButton(onClick = { viewModel.toggleLike(currentSong) }) {
-                val isLiked = state.likedSongs.any {
-                    it.id == currentSong.id
+                .matchParentSize()
+                .graphicsLayer {
+                    scaleX = 1.4f
+                    scaleY = 1.4f
                 }
-                Icon(
-                    if (isLiked) Icons.Filled.Favorite
-                    else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Song liken",
-                    tint = if (isLiked) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            IconButton(onClick = { showPlaylistPicker = true }) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = "Zur Playlist hinzufügen"
-                )
-            }
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable { onOpenMusic() }
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .graphicsLayer { rotationZ = recordAngle }
-                        .clip(CircleShape)
-                        .background(Color(0xFF171717))
-                        .border(1.dp, Color.DarkGray, CircleShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .border(1.dp, Color(0xFF454545), CircleShape)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .border(1.dp, Color(0xFF454545), CircleShape)
-                    )
-                    AsyncImage(
-                        model = currentSong.thumbnail,
-                        contentDescription = "Cover des laufenden Songs",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(25.dp)
-                            .clip(CircleShape)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                            .border(1.dp, Color.LightGray, CircleShape)
-                    )
-                }
-            }
-        }
+                .blur(48.dp)
+        )
 
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = currentSong.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = currentSong.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = 0.60f))
+        )
 
-            Slider(
-                value = state.positionMs.toFloat().coerceIn(
-                    0f,
-                    state.durationMs.toFloat().coerceAtLeast(1f)
-                ),
-                onValueChange = {
-                    viewModel.seekToFraction(
-                        it / state.durationMs.toFloat().coerceAtLeast(1f)
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 4.dp)
+                        .clickable { onOpenMusic() }
+                ) {
+                    IconButton(
+                        onClick = viewModel::togglePlayPause,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            if (state.isPlaying) Icons.Filled.Pause
+                            else Icons.Filled.PlayArrow,
+                            contentDescription = tr("Play oder Pause"),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = viewModel::playPrevious,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.SkipPrevious,
+                            contentDescription = tr("Zurück"),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = viewModel::playNext,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.SkipNext,
+                            contentDescription = tr("Nächster Song"),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = viewModel::toggleShuffle,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (state.shuffle) {
+                                Color(0xFFB6F28B)
+                            } else {
+                                Color.White.copy(alpha = 0.8f)
+                            },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { viewModel.toggleLike(currentSong) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        val isLiked = state.likedSongs.any {
+                            it.id == currentSong.id
+                        }
+                        Icon(
+                            if (isLiked) Icons.Filled.Favorite
+                            else Icons.Filled.FavoriteBorder,
+                            contentDescription = tr("Song liken"),
+                            tint = if (isLiked) {
+                                Color(0xFFFF7D99)
+                            } else {
+                                Color.White.copy(alpha = 0.8f)
+                            },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showPlaylistPicker = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = tr("Zur Playlist hinzufügen"),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clickable { onOpenMusic() }
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .graphicsLayer { rotationZ = recordAngle }
+                                .clip(CircleShape)
+                                .background(Color(0xFF171717))
+                                .border(1.dp, Color.DarkGray, CircleShape)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .border(
+                                        1.dp,
+                                        Color(0xFF454545),
+                                        CircleShape
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .border(
+                                        1.dp,
+                                        Color(0xFF454545),
+                                        CircleShape
+                                    )
+                            )
+                            AsyncImage(
+                                model = currentSong.thumbnail,
+                                contentDescription = tr("Cover des laufenden Songs"),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black)
+                                    .border(1.dp, Color.LightGray, CircleShape)
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            bottom = 6.dp
+                        )
+                ) {
+                    Text(
+                        text = currentSong.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                },
-                valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary.copy(
-                        alpha = 0.8f
-                    ),
-                    activeTrackColor = MaterialTheme.colorScheme.primary.copy(
-                        alpha = 0.22f
-                    ),
-                    inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(
-                        alpha = 0.06f
+
+                    Text(
+                        text = currentSong.artist,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                )
-            )
+
+                    Slider(
+                        value = state.positionMs.toFloat().coerceIn(
+                            0f,
+                            state.durationMs.toFloat().coerceAtLeast(1f)
+                        ),
+                        onValueChange = {
+                            viewModel.seekToFraction(
+                                it / state.durationMs.toFloat().coerceAtLeast(1f)
+                            )
+                        },
+                        valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(18.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White.copy(alpha = 0.9f),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                        )
+                    )
+                }
+            }
         }
     }
 
     if (showPlaylistPicker) {
         AlertDialog(
             onDismissRequest = { showPlaylistPicker = false },
-            title = { Text("Zur Playlist hinzufügen") },
+            title = { Text(tr("Zur Playlist hinzufügen")) },
             text = {
                 Column {
                     if (state.playlists.isEmpty()) {
-                        Text("Noch keine Playlists vorhanden.")
+                        Text(tr("Noch keine Playlists vorhanden."))
                     }
                     state.playlists.forEach { (playlistName, songs) ->
-                        val alreadyAdded = songs.any {
-                            it.id == currentSong.id
-                        }
+                        val alreadyAdded = songs.any { it.id == currentSong.id }
                         TextButton(
                             onClick = {
                                 if (!alreadyAdded) {
@@ -252,9 +319,94 @@ fun MiniMusicPlayer(
             },
             confirmButton = {
                 TextButton(onClick = { showPlaylistPicker = false }) {
-                    Text("Schließen")
+                    Text(tr("Schließen"))
                 }
             }
         )
+    }
+}
+
+
+@Composable
+fun MiniMusicPlayer(
+    viewModel: MusicViewModel,
+    onOpenMusic: () -> Unit,
+    onOpenSongSearch: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    if (state.queue.getOrNull(state.queueIndex) == null) return
+
+    val scope = rememberCoroutineScope()
+    val progress = remember {
+        Animatable(if (MiniPlayerState.hidden) 1f else 0f)
+    }
+    val density = LocalDensity.current
+    val rangePx = with(density) { 56.dp.toPx() }
+    val handleHeightPx = with(density) { 14.dp.toPx() }
+
+    fun settle() {
+        val target = if (progress.value > 0.5f) 1f else 0f
+        MiniPlayerState.hidden = target == 1f
+        scope.launch { progress.animateTo(target, tween(220)) }
+    }
+
+    val dragModifier = {
+        Modifier.pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onVerticalDrag = { change, amount ->
+                    change.consume()
+                    scope.launch {
+                        progress.snapTo(
+                            (progress.value + amount / rangePx).coerceIn(0f, 1f)
+                        )
+                    }
+                },
+                onDragEnd = { settle() },
+                onDragCancel = { settle() }
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val full = placeable.height.toFloat()
+                val h = (full + (handleHeightPx - full) * progress.value).roundToInt()
+                layout(placeable.width, h) { placeable.place(0, 0) }
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { alpha = 1f - progress.value }
+                .then(dragModifier())
+        ) {
+            MiniMusicPlayerBody(viewModel, onOpenMusic, onOpenSongSearch)
+        }
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(0.5f)
+                .height(14.dp)
+                .then(dragModifier())
+                .clickable {
+                    val target = if (progress.value > 0.5f) 0f else 1f
+                    MiniPlayerState.hidden = target == 1f
+                    scope.launch { progress.animateTo(target, tween(220)) }
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.45f))
+            )
+        }
     }
 }

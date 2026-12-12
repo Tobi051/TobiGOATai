@@ -1,0 +1,188 @@
+package de.du.tobigoatai
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
+
+@Composable
+fun AiScreen() {
+    var query by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "AI",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Frage stellen") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isLoading,
+            singleLine = true
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    val question = query.trim()
+                    if (question.isBlank() || isLoading) return@Button
+
+                    isLoading = true
+                    error = null
+                    answer = ""
+                    source = ""
+
+                    Thread {
+                        try {
+                            val encoded = URLEncoder.encode(question, "UTF-8")
+                            val url = URL(
+                                "https://api.duckduckgo.com/?q=$encoded" +
+                                    "&format=json&no_html=1&skip_disambig=1"
+                            )
+
+                            val connection = url.openConnection() as HttpURLConnection
+                            connection.requestMethod = "GET"
+                            connection.connectTimeout = 8000
+                            connection.readTimeout = 12000
+
+                            val response = connection.inputStream
+                                .bufferedReader()
+                                .use { it.readText() }
+                            connection.disconnect()
+
+                            val json = JSONObject(response)
+                            var result = json.optString("Answer")
+                            var resultSource = ""
+
+                            if (result.isBlank()) {
+                                result = json.optString("AbstractText")
+                                resultSource = json.optString("AbstractURL")
+                            }
+
+                            if (result.isBlank()) {
+                                result = json.optString("Definition")
+                                resultSource = json.optString("DefinitionURL")
+                            }
+
+                            if (result.isBlank()) {
+                                val related = json.optJSONArray("RelatedTopics")
+                                if (related != null && related.length() > 0) {
+                                    val first = related.optJSONObject(0)
+                                    result = first?.optString("Text") ?: ""
+                                    resultSource = first?.optString("FirstURL") ?: ""
+                                }
+                            }
+
+                            val finalAnswer = if (result.isBlank()) {
+                                "Keine Antwort gefunden. Versuche es mit anderen Worten."
+                            } else {
+                                result
+                            }
+
+                            val finalSource = resultSource
+
+                            Handler(Looper.getMainLooper()).post {
+                                answer = finalAnswer
+                                source = finalSource
+                                isLoading = false
+                            }
+                        } catch (t: Throwable) {
+                            Handler(Looper.getMainLooper()).post {
+                                error = "AI-Antwort fehlgeschlagen: ${t.message}"
+                                isLoading = false
+                            }
+                        }
+                    }.start()
+                },
+                enabled = !isLoading
+            ) {
+                Text("Senden")
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .width(20.dp)
+                        .height(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        }
+
+        error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        if (answer.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(answer)
+
+                    if (source.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Quelle: $source",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+    }
+}

@@ -1,8 +1,14 @@
 package de.du.tobigoatai
 
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,9 +35,17 @@ fun MainNav(viewModel: ChatViewModel) {
 
     val musicViewModel: MusicViewModel = viewModel()
 
+    val imeOpen = WindowInsets.ime
+        .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val hideBar = imeOpen && selected == "CHAT"
+
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
-            Column {
+            if (!hideBar) Column(
+                modifier = Modifier
+                    .background(androidx.compose.ui.graphics.Color.Black)
+            ) {
                 MiniMusicPlayer(
                     viewModel = musicViewModel,
                     onOpenMusic = {
@@ -48,20 +62,29 @@ fun MainNav(viewModel: ChatViewModel) {
                 )
             }
         }
-    ) { padding ->
+    ) { scaffoldPadding ->
+        val padding = if (hideBar) {
+            PaddingValues(
+                top = scaffoldPadding.calculateTopPadding()
+            )
+        } else scaffoldPadding
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
         ) {
             when (selected) {
-                "AI" -> ChatScreen(viewModel)
-                "MUSIC" -> VideoFeedScreen(musicViewModel)
-                "PLUS" -> Text("Plus kommt später")
-                "CHAT" -> Text("Chat kommt später")
+                "AI" -> AiScreen(viewModel)
+                "MUSIC" -> ForceDark { VideoFeedScreen(musicViewModel) }
+                "PLUS" -> Text(tr("Plus kommt später"))
+                "CHAT" -> MessagesScreen(viewModel)
                 "PROFILE" -> ProfileScreen(viewModel)
-                else -> ChatScreen(viewModel)
+                else -> AiThemed { ChatScreen(viewModel) }
             }
         }
+    }
+    ProfilePlaylistOverlay(musicViewModel)
+    PlaylistViewerOverlay(musicViewModel)
     }
 }

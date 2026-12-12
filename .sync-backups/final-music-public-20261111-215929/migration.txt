@@ -1,0 +1,55 @@
+    private suspend fun migrateLegacyMusic(
+        token: String,
+        userId: String
+    ): Boolean {
+        val context = getApplication()
+
+        if (MusicAccountCache.isLegacyMigrated(context, userId)) {
+            return false
+        }
+
+        val legacyLikes = MusicPrefs.loadLiked(context)
+        val legacyPlaylists = MusicPrefs.loadPlaylists(context)
+
+        if (legacyLikes.isEmpty() && legacyPlaylists.isEmpty()) {
+            MusicAccountCache.markLegacyMigrated(context, userId)
+            return false
+        }
+
+        withContext(Dispatchers.IO) {
+            val serverLikes = MusicSyncApi.getLikedSongs(token)
+            val existingLikeIds = serverLikes.map { it.id }.toSet()
+
+            legacyLikes.forEach { song ->
+                if (song.id !in existingLikeIds) {
+                    MusicSyncApi.addLike(token, song)
+                }
+            }
+
+            val serverPlaylists = MusicSyncApi.getPlaylists(token)
+
+            legacyPlaylists.forEach { (name, songs) ->
+                val existing = serverPlaylists.firstOrNull { it.name == name }
+
+                if (existing == null) {
+                    MusicSyncApi.createPlaylist(token, name)
+                }
+
+                val current = MusicSyncApi.getPlaylists(token)
+                    .firstOrNull { it.name == name }
+                    ?: error("Playlist konnte nicht erstellt werden.")
+
+                val existingSongIds = current.songs.map { it.id }.toSet()
+
+                songs.forEach { song ->
+                    if (song.id !in existingSongIds) {
+                        MusicSyncApi.addToPlaylist(token, name, song)
+                    }
+                }
+            }
+        }
+
+        MusicAccountCache.markLegacyMigrated(context, userId)
+        return true
+    }
+

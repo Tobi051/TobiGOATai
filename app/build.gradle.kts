@@ -1,9 +1,11 @@
 plugins {
+id("com.google.gms.google-services")
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
+    base.archivesName.set("TobE")
     namespace = "de.du.tobigoatai"
     compileSdk = 37
 
@@ -40,6 +42,11 @@ configurations.all {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:34.6.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
 implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.12")
 implementation("io.ktor:ktor-client-content-negotiation:2.3.12")
 implementation("io.ktor:ktor-client-okhttp:2.3.12")

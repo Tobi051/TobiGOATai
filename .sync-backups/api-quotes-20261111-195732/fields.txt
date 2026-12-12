@@ -1,0 +1,3 @@
+        if (artist != null) json.put("artist", artist)
+        if (views != null) json.put("views", views)
+        if (releaseDate != null) json.put("releaseDate", releaseDate)

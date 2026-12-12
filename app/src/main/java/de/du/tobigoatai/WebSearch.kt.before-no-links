@@ -1,0 +1,208 @@
+package de.du.tobigoatai
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+object WebSearch {
+    data class Result(
+        val answer: String,
+        val sourceUrl: String,
+        val sourceName: String
+    )
+
+    fun search(query: String): Result {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            return Result("Bitte gib etwas ein, nach dem ich suchen soll.", "", "Suche")
+        }
+
+        val parts = mutableListOf<String>()
+        var mainUrl = ""
+        var mainName = "Websuche"
+
+        val google = try {
+            google(q)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (google != null && google.answer.isNotBlank()) {
+            parts.add(google.answer)
+            mainUrl = google.sourceUrl
+            mainName = google.sourceName
+        }
+
+        val wiki = try {
+            wikipedia(q)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (wiki != null && wiki.answer.isNotBlank()) {
+            if (parts.isNotEmpty()) parts.add("")
+            parts.add(wiki.answer)
+            if (mainUrl.isBlank()) {
+                mainUrl = wiki.sourceUrl
+                mainName = wiki.sourceName
+            }
+        }
+
+        val ddg = try {
+            duckduckgo(q)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (ddg != null && ddg.answer.isNotBlank()) {
+            if (parts.isNotEmpty()) parts.add("")
+            parts.add(ddg.answer)
+            if (mainUrl.isBlank()) {
+                mainUrl = ddg.sourceUrl
+                mainName = ddg.sourceName
+            }
+        }
+
+        val answer = if (parts.isEmpty()) {
+            "Ich konnte dazu keine passenden Informationen finden. Versuche es bitte mit anderen Begriffen."
+        } else {
+            parts.joinToString("\n")
+        }
+
+        return Result(answer, mainUrl, mainName)
+    }
+
+    private fun google(query: String): Result {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = URL("https://www.google.com/search?q=$encoded&hl=de&num=8")
+        val html = readText(url)
+
+        val snippets = Regex("<div[^>]*class=\"[^\"]*BNeawe[^\"]*\"[^>]*>(.*?)</div>")
+            .findAll(html)
+            .map { cleanHtml(it.groupValues[1]) }
+            .filter { it.length > 40 }
+            .take(3)
+            .toList()
+
+        if (snippets.isEmpty()) {
+            error("Keine Google-Ergebnisse")
+        }
+
+        return Result(
+            answer = snippets.joinToString("\n\n"),
+            sourceUrl = "https://www.google.com/search?q=$encoded",
+            sourceName = "Google"
+        )
+    }
+
+    private fun wikipedia(query: String): Result {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val searchUrl = URL(
+            "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encoded&srlimit=3&format=json"
+        )
+        val searchJson = readText(searchUrl)
+        val search = JSONObject(searchJson)
+        val hits = search.optJSONObject("query")?.optJSONArray("search")
+
+        if (hits == null || hits.length() == 0) {
+            error("Keine Wikipedia-Ergebnisse")
+        }
+
+        val title = hits.getJSONObject(0).optString("title")
+        val summaryUrl = URL(
+            "https://de.wikipedia.org/api/rest_v1/page/summary/" +
+                URLEncoder.encode(title.replace(" ", "_"), "UTF-8")
+        )
+        val summaryJson = readText(summaryUrl)
+        val summary = JSONObject(summaryJson)
+        val text = summary.optString("extract")
+
+        if (text.isBlank()) {
+            error("Keine Wikipedia-Zusammenfassung")
+        }
+
+        return Result(
+            answer = text,
+            sourceUrl = "https://de.wikipedia.org/wiki/" + URLEncoder.encode(title.replace(" ", "_"), "UTF-8"),
+            sourceName = "Wikipedia"
+        )
+    }
+
+    private fun duckduckgo(query: String): Result {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = URL("https://lite.duckduckgo.com/lite/?q=$encoded")
+        val html = readText(url)
+
+        val links = Regex("<a[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>")
+            .findAll(html)
+            .map { match ->
+                val href = match.groupValues[1]
+                val title = cleanHtml(match.groupValues[2])
+                if (title.length > 8 && href.startsWith("http")) {
+                    title to href
+                } else {
+                    null
+                }
+            }
+            .filterNotNull()
+            .distinctBy { it.second }
+            .take(5)
+            .toList()
+
+        if (links.isEmpty()) {
+            error("Keine DuckDuckGo-Ergebnisse")
+        }
+
+        val text = buildString {
+            appendLine("Passende Suchergebnisse:")
+            links.forEachIndexed { index, pair ->
+                appendLine("${index + 1}. ${pair.first}")
+                appendLine(pair.second)
+                appendLine()
+            }
+        }
+
+        return Result(
+            answer = text.trim(),
+            sourceUrl = links.first().second,
+            sourceName = "DuckDuckGo"
+        )
+    }
+
+    private fun readText(url: URL): String {
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 10000
+        conn.readTimeout = 20000
+        conn.setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+        )
+        conn.setRequestProperty("Accept-Language", "de-DE,de;q=0.9")
+
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+
+        if (code !in 200..299) {
+            error("HTTP $code")
+        }
+
+        return text
+    }
+
+    private fun cleanHtml(value: String): String {
+        return value
+            .replace(Regex("<[^>]*>"), " ")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+}

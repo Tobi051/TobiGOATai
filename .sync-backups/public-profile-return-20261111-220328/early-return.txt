@@ -1,0 +1,3 @@
+    if (showPublicProfile) {
+        return PublicProfileScreen(viewModel, userId)
+    }

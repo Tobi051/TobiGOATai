@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "521507987703",
+    "project_id": "tobigoatai",
+    "storage_bucket": "tobigoatai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:521507987703:android:16878d1689007226b6b3f2",
+        "android_client_info": {
+          "package_name": "de.du.tobigoatai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQEBJAGiSGgJpnx8wz6T1jIp2XxgFrWUA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
