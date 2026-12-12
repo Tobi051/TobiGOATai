@@ -157,7 +157,8 @@ fun BlockedUsersDialog(token: String, onDismiss: () -> Unit) {
                 }
                 users = list
             } catch (e: Exception) {
-                error = e.message ?: "Fehler"
+                android.util.Log.w("BlockedUsers", "Blockliste laden fehlgeschlagen", e)
+                error = "Blockliste konnte nicht geladen werden. Bitte später erneut versuchen."
             } finally {
                 loading = false
             }
