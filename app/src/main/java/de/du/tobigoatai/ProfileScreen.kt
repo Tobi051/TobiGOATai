@@ -88,6 +88,7 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
                     ServerApi.getPublicProfile(token, targetUserId)
                 }
                 profile = data
+                blockedDone = data.optJSONObject("user")?.optBoolean("isBlocked", false) == true
 
                 val photoUrl = data.optString("photoUrl")
                 if (photoUrl.isNotBlank() && photoUrl != "null") {
@@ -141,15 +142,28 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
             val songs = data.optJSONArray("likedSongs")
 
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                if (blockedDone) {
-                    Text("Nutzer gesperrt.", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
-                } else {
-                    OutlinedButton(
-                        onClick = { showBlockConfirm = true },
-                        enabled = !blockBusy,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                    ) { Text(if (blockBusy) "Sperre..." else "Person sperren") }
-                }
+                OutlinedButton(
+                    onClick = {
+                        if (blockedDone) {
+                            blockBusy = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { ServerApi.unblockUser(token, targetUserId) }
+                                    blockedDone = false
+                                    message = "Person entsperrt."
+                                } catch (e: Exception) {
+                                    message = e.message ?: "Entsperren fehlgeschlagen."
+                                } finally {
+                                    blockBusy = false
+                                }
+                            }
+                        } else {
+                            showBlockConfirm = true
+                        }
+                    },
+                    enabled = !blockBusy,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                ) { Text(if (blockBusy) "Bitte warten..." else if (blockedDone) "Entsperren" else "Person sperren") }
                 if (showBlockConfirm) {
                     AlertDialog(
                         onDismissRequest = { if (!blockBusy) showBlockConfirm = false },
