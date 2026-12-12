@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -551,39 +552,8 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                     val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
                     if (handle.isNotBlank()) Text("@$handle")
                 }
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Default.Menu, contentDescription = tr("Einstellungen"))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        listOf(
-                            "private" to "Privat / nur ich",
-                            "friends" to "Freund*innen",
-                            "public" to "Öffentlich / alle"
-                        ).forEach { (value, label) ->
-                            DropdownMenuItem(
-                                text = { Text(tr("Gelikte Inhalte: ") + label) },
-                                leadingIcon = {
-                                    RadioButton(
-                                        selected = (profile?.optString("likesVisibility", "private") ?: "private") == value,
-                                        onClick = null
-                                    )
-                                },
-                                enabled = profile != null && !loading,
-                                onClick = {
-                                    menu = false
-                                    save(JSONObject().put("likesVisibility", value))
-                                }
-                        )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(tr("Weitere Einstellungen")) },
-                            onClick = {
-                                menu = false
-                                viewModel.openSettings()
-                            }
-                        )
-                    }
+                IconButton(onClick = { viewModel.openSettings() }) {
+                    Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
