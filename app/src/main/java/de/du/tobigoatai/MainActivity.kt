@@ -423,14 +423,33 @@ fun MainTabs(viewModel: ChatViewModel) {
 @Composable
 fun SettingsScreen(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsState()
+    var showFeedback by remember { mutableStateOf(false) }
+    var showRequest by remember { mutableStateOf(false) }
+
     NewSettingsScreen(
         language = state.language,
         darkMode = state.darkMode,
         onBack = { viewModel.closeSettings() },
         onLanguageChange = { viewModel.setLanguage(it) },
         onDarkModeChange = { viewModel.setDarkMode(it) },
+        onFeedback = { showFeedback = true },
         onLogout = { viewModel.logout() }
     )
+
+    if (showFeedback) {
+        FeedbackDialog(
+            type = FeedbackType.FEEDBACK,
+            username = state.username,
+            onDismiss = { showFeedback = false }
+        )
+    }
+    if (showRequest) {
+        FeedbackDialog(
+            type = FeedbackType.REQUEST,
+            username = state.username,
+            onDismiss = { showRequest = false }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
