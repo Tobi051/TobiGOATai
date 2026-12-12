@@ -390,7 +390,9 @@ fun MessagesScreen(viewModel: ChatViewModel) {
 
         if (selectedMessagesTab == 2) {
             item {
-                AdminInboxScreen(onBack = { selectedMessagesTab = 0 })
+                Box(Modifier.fillParentMaxHeight()) {
+                    AdminInboxScreen(onBack = { selectedMessagesTab = 0 })
+                }
             }
         } else if (selectedMessagesTab == 0) {
             if (friends.isEmpty()) {
