@@ -97,9 +97,9 @@ fun FeedbackDialog(type: FeedbackType, username: String, onDismiss: () -> Unit) 
                         )
                         FirebaseFirestore.getInstance().collection("feedback")
                             .add(data)
-                            .addOnCompleteListener {
+                            .addOnCompleteListener { task ->
                                 sending = false
-                                done = true
+                                if (task.isSuccessful) done = true
                             }
                     }
                 ) { Text(if (sending) "Senden..." else "Senden") }
