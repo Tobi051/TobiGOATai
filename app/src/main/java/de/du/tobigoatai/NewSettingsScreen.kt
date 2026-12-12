@@ -211,7 +211,7 @@ fun NewSettingsScreen(
             }
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick = { scope.launch { checking = true; latest = UpdateChecker.fetchLatest(); checking = false; checked = true } },
+                onClick = { scope.launch { checking = true; latest = UpdateChecker.fetchLatestThrottled(ctx, 0L); checking = false; checked = true } },
                 enabled = !checking, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White)

@@ -87,6 +87,32 @@ object UpdateChecker {
         }
     }
 
+    suspend fun fetchLatestThrottled(context: Context, maxAgeMs: Long = 12L * 60 * 60 * 1000L): ReleaseInfo? {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val last = p.getLong("lastCheck", 0L)
+        val cachedTag = p.getString("cacheTag", null)
+        if (cachedTag != null && maxAgeMs > 0 && now - last in 0 until maxAgeMs) {
+            return ReleaseInfo(
+                cachedTag,
+                p.getString("cacheName", cachedTag) ?: cachedTag,
+                p.getString("cacheUrl", "") ?: "",
+                p.getLong("cachePub", 0L)
+            )
+        }
+        val fresh = fetchLatest()
+        if (fresh != null) {
+            p.edit()
+                .putLong("lastCheck", now)
+                .putString("cacheTag", fresh.tag)
+                .putString("cacheName", fresh.name)
+                .putString("cacheUrl", fresh.apkUrl)
+                .putLong("cachePub", fresh.publishedAt)
+                .apply()
+        }
+        return fresh
+    }
+
     fun isUpdateAvailable(context: Context, info: ReleaseInfo): Boolean {
         val last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "")
         if (info.tag == last) return false

@@ -1,4 +1,6 @@
 package de.du.tobigoatai
+
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
@@ -552,8 +554,22 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                     val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
                     if (handle.isNotBlank()) Text("@$handle")
                 }
-                IconButton(onClick = { viewModel.openSettings() }) {
-                    Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"))
+                val updateCtx = LocalContext.current
+                var updateAvail by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    try {
+                        val l = UpdateChecker.fetchLatestThrottled(updateCtx)
+                        updateAvail = l != null && UpdateChecker.isUpdateAvailable(updateCtx, l)
+                    } catch (_: Exception) {}
+                }
+                Box {
+                    IconButton(onClick = { viewModel.openSettings() }) {
+                        Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"))
+                    }
+                    if (updateAvail) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
+                            .size(10.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
