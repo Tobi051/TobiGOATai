@@ -242,7 +242,7 @@ fun NewSettingsScreen(
 
         val pink = Color(0xFFF472B6)
         Section("DARSTELLUNG", pink) {
-            Row2("\uD83D\uDCAC", Color(0xFFEC4899), "Hintergrundfarbe AI-Chat", "Hintergrund, Karte, Text und Buttons", true, { openColors = "ai" }) { Chevron() }
+            Row2("\uD83D\uDCAC", Color(0xFFEC4899), "Hintergrundfarbe Nutzungszeit", "Hintergrund, Karte, Text und Buttons", true, { openColors = "ai" }) { Chevron() }
             Row2("\uD83C\uDFA8", Color(0xFFEC4899), "App-Farben", "Allgemein, Video-Feed und privater Chat", onClick = { openColors = "app" }) { Chevron() }
         }
 
@@ -331,7 +331,7 @@ fun NewSettingsScreen(
             modifier = Modifier.fillMaxWidth().padding(top = 28.dp))
     }
 
-    if (openColors == "ai") ColorSettingsDialog(darkMode, "Hintergrundfarbe AI-Chat", listOf("ai")) { openColors = null }
+    if (openColors == "ai") ColorSettingsDialog(darkMode, "Hintergrundfarbe Nutzungszeit", listOf("ai")) { openColors = null }
     if (openColors == "app") ColorSettingsDialog(darkMode, "App-Farben", listOf("app", "feed", "chat")) { openColors = null }
     if (showSafeOff) SafeSearchOffDialog(
         onConfirm = { SafeSearchStore.setEnabled(false); FeedRefresh.pendingRefresh.value = true; showSafeOff = false },
