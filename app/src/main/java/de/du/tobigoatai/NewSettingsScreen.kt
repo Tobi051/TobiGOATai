@@ -272,14 +272,6 @@ fun NewSettingsScreen(
                 shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF3A3A4A)),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = CardC, contentColor = TextC)
             ) { Text("Abmelden", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A1215))
-                .border(1.dp, Color(0xFF7F1D1D), RoundedCornerShape(16.dp))
-                .clickable { confirmDelete = true }.padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Konto l\u00f6schen", color = Color(0xFFFCA5A5), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Alle Daten werden dauerhaft gel\u00f6scht", color = Color(0xFFF87171), fontSize = 12.sp, textAlign = TextAlign.Center)
-            }
         }
 
         Text("TobiGOAT v $version", color = Color(0xFF7A7A8A), fontSize = 12.sp, textAlign = TextAlign.Center,
