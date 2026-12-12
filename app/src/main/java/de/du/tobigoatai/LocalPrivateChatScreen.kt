@@ -80,7 +80,7 @@ private fun LocalPrivateChatContent(
         val timeFormat = SimpleDateFormat("HH:mm", Locale.GERMAN)
         val dayFormat = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN)
         var lastDay: String? = null
-        return rows.map { row ->
+        return rows.filter { !it.text.startsWith(ChatBackgroundSync.PREFIX) }.map { row ->
             val date = Date(row.createdAt)
             val day = dayFormat.format(date)
             val showDay = day != lastDay
@@ -157,10 +157,20 @@ private fun LocalPrivateChatContent(
 
     PrivateChatScreen(
         name = name,
+        peerId = peerId,
         photoUrl = ServerApi.baseUrl.trimEnd('/') + "/api/users/" + peerId + "/photo",
         token = authToken,
         messages = messages,
         onBack = onBack,
+        onBackgroundSync = { bg ->
+            scope.launch(Dispatchers.IO) {
+                LocalChatStore(context, ownerId).use { it.queueOutgoing(peerId, ChatBackgroundSync.encode(bg)) }
+                try {
+                    ChatTransport.sync(context, ownerId, peerId, authToken, activePeerId = peerId)
+                } catch (_: Exception) {
+                }
+            }
+        },
         sending = busy || loading,
         loading = loading,
         clearDraftSignal = clearDraftSignal,

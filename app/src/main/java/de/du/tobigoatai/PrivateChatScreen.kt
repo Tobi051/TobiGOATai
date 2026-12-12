@@ -80,6 +80,7 @@ private fun ChatAvatar(
 @Composable
 fun PrivateChatScreen(
     name: String,
+    peerId: String,
     photoUrl: String?,
     token: String = "",
     messages: List<PrivateChatMessage>,
@@ -88,7 +89,8 @@ fun PrivateChatScreen(
     clearDraftSignal: Int = 0,
     sending: Boolean = false,
     loading: Boolean = false,
-    errorMessage: String = ""
+    errorMessage: String = "",
+    onBackgroundSync: (ChatBackground) -> Unit
 ) {
     var draft by rememberSaveableChatDraft(name)
     LaunchedEffect(clearDraftSignal) {
@@ -104,15 +106,18 @@ fun PrivateChatScreen(
 
     var showBackgroundSettings by remember { mutableStateOf(false) }
     val bgContext = LocalContext.current
-    val chatBackground = ChatBackgroundStore.load(bgContext, name)
+    val bgVersion = ChatBackgroundSignal.version.value
+    val chatBackground = remember(bgVersion, peerId) { ChatBackgroundStore.load(bgContext, peerId) }
     val backgroundBrush = ChatBackgroundPresets.brushFor(bgContext, chatBackground)
 
     if (showBackgroundSettings) {
         ChatBackgroundSettingsScreen(
-            chatKey = name,
+            chatKey = peerId,
             onBack = { showBackgroundSettings = false },
             onApply = { selected ->
-                ChatBackgroundStore.save(bgContext, name, selected)
+                ChatBackgroundStore.save(bgContext, peerId, selected)
+                ChatBackgroundSignal.version.value++
+                onBackgroundSync(selected)
                 showBackgroundSettings = false
             }
         )

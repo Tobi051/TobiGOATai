@@ -391,3 +391,38 @@ fun ChatBackgroundSettingsScreen(
         }
     }
 }
+
+object ChatBackgroundSync {
+    const val PREFIX = "\u0001BGSYNC\u0001"
+
+    fun encode(background: ChatBackground): String {
+        val json = JSONObject().apply {
+            put("presetId", background.presetId)
+            put("imageFile", background.imageFile)
+            put("offsetX", background.offsetX.toDouble())
+            put("offsetY", background.offsetY.toDouble())
+            put("zoom", background.zoom.toDouble())
+        }
+        return PREFIX + json.toString()
+    }
+
+    fun decode(text: String): ChatBackground? {
+        if (!text.startsWith(PREFIX)) return null
+        return try {
+            val json = JSONObject(text.substring(PREFIX.length))
+            ChatBackground(
+                presetId = json.optString("presetId", "default"),
+                imageFile = json.optString("imageFile", ""),
+                offsetX = json.optDouble("offsetX", 0.0).toFloat(),
+                offsetY = json.optDouble("offsetY", 0.0).toFloat(),
+                zoom = json.optDouble("zoom", 1.0).toFloat()
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+object ChatBackgroundSignal {
+    val version = androidx.compose.runtime.mutableIntStateOf(0)
+}

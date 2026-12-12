@@ -209,18 +209,24 @@ object ChatTransport {
                     System.currentTimeMillis()
                 }
 
-                store.save(
-                    StoredChatMessage(
-                        id = clientId,
-                        peerId = peerId,
-                        text = text,
-                        isMine = false,
-                        createdAt = timestamp
+                val incomingBackground = ChatBackgroundSync.decode(text)
+                if (incomingBackground != null) {
+                    ChatBackgroundStore.save(context, peerId, incomingBackground)
+                    ChatBackgroundSignal.version.value++
+                } else {
+                    store.save(
+                        StoredChatMessage(
+                            id = clientId,
+                            peerId = peerId,
+                            text = text,
+                            isMine = false,
+                            createdAt = timestamp
+                        )
                     )
-                )
 
-                if (peerId != activePeerId) {
-                    store.addUnread(peerId, 1)
+                    if (peerId != activePeerId) {
+                        store.addUnread(peerId, 1)
+                    }
                 }
 
                 confirmations.put(serverId)
