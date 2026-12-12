@@ -50,7 +50,25 @@ class PushService : FirebaseMessagingService() {
         val peerId = message.data["peerId"].orEmpty()
         val title = message.notification?.title ?: "Neue Nachricht"
         val body = message.notification?.body ?: "Du hast eine neue Nachricht."
+        Thread {
+            if (peerId.isNotBlank() && isPeerBlocked(peerId)) return@Thread
+            showNotification(peerId, title, body)
+        }.start()
+    }
 
+    private fun isPeerBlocked(peerId: String): Boolean {
+        return try {
+            val token = getSharedPreferences("tobigoatai", Context.MODE_PRIVATE).getString("authToken", null)
+            if (token.isNullOrBlank()) return false
+            val arr = ServerApi.getBlocked(token).optJSONArray("blocked") ?: return false
+            for (i in 0 until arr.length()) {
+                if (arr.getJSONObject(i).optString("id") == peerId) return true
+            }
+            false
+        } catch (_: Exception) { false }
+    }
+
+    private fun showNotification(peerId: String, title: String, body: String) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -58,7 +76,6 @@ class PushService : FirebaseMessagingService() {
             )
             manager.createNotificationChannel(channel)
         }
-
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("chatPeerId", peerId)
@@ -67,7 +84,6 @@ class PushService : FirebaseMessagingService() {
             this, peerId.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
         val notification = NotificationCompat.Builder(this, "messages")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)

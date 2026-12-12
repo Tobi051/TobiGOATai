@@ -200,3 +200,56 @@ fun BlockedUsersDialog(token: String, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } }
     )
 }
+
+@Composable
+fun ChangePasswordDialog(token: String, onDismiss: () -> Unit) {
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var repeatPassword by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var done by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Passwort ändern") },
+        text = {
+            Column {
+                if (done) {
+                    Text("Passwort geändert.")
+                } else {
+                    OutlinedTextField(value = oldPassword, onValueChange = { oldPassword = it }, label = { Text("Aktuelles Passwort") }, singleLine = true)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, label = { Text("Neues Passwort") }, singleLine = true)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = repeatPassword, onValueChange = { repeatPassword = it }, label = { Text("Neues Passwort wiederholen") }, singleLine = true)
+                    if (error != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(error!!, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (done) {
+                TextButton(onClick = onDismiss) { Text("Schließen") }
+            } else {
+                TextButton(enabled = !busy && oldPassword.isNotBlank() && newPassword.length >= 6 && newPassword == repeatPassword, onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { ServerApi.changePassword(token, oldPassword, newPassword) }
+                            done = true
+                        } catch (e: Exception) {
+                            error = e.message ?: "Fehler"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text(if (busy) "Speichere..." else "Speichern") }
+            }
+        },
+        dismissButton = { if (!done) TextButton(enabled = !busy, onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}

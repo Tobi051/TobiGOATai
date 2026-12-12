@@ -136,6 +136,7 @@ fun NewSettingsScreen(
     val priv = pref("private_account", false)
     var showBlocked by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var showPassword by remember { mutableStateOf(false) }
     val accountToken = ServerApi.authToken ?: ""
     LaunchedEffect(accountToken) {
         try { val p = withContext(Dispatchers.IO) { ServerApi.getProfile(accountToken) }; priv.value = p.optBoolean("profilePrivate", false) } catch (_: Exception) {}
@@ -259,7 +260,7 @@ fun NewSettingsScreen(
         val green = Color(0xFF4ADE80)
         Section("DATENSCHUTZ & SICHERHEIT", green) {
             Row2("\uD83D\uDD12", Color(0xFF22C55E), "Privates Konto", "Nur Freunde sehen deine Inhalte", true) { Toggle(priv, "private_account", Color(0xFF16A34A)) { want -> scope.launch { try { withContext(Dispatchers.IO) { ServerApi.setPrivateAccount(accountToken, want) } } catch (_: Exception) {} } } }
-            Row2("\uD83D\uDD11", Color(0xFF22C55E), "Passwort \u00e4ndern", onClick = onChangePassword) { Chevron() }
+            Row2("\uD83D\uDD11", Color(0xFF22C55E), "Passwort \u00e4ndern", onClick = { showPassword = true }) { Chevron() }
             Row2("\uD83D\uDEE1", Color(0xFF22C55E), "Blockierte Nutzer", "Wen du blockiert hast", onClick = { showBlocked = true }) { Chevron() }
         }
 
@@ -300,6 +301,7 @@ fun NewSettingsScreen(
         onDismiss = { showSafeOff = false })
     dl?.let { UpdateDownloadDialog(ctx, it) { dl = null } }
 
+    if (showPassword) ChangePasswordDialog(token = accountToken, onDismiss = { showPassword = false })
     if (showBlocked) BlockedUsersDialog(token = accountToken, onDismiss = { showBlocked = false })
     if (showDelete) DeleteAccountDialog(token = accountToken, onDismiss = { showDelete = false }, onDeleted = { showDelete = false; onLogout() })
 
