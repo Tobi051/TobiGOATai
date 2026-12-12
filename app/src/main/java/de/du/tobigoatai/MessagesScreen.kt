@@ -339,6 +339,8 @@ fun MessagesScreen(viewModel: ChatViewModel) {
         }
 
         var selectedMessagesTab by remember { mutableStateOf(0) }
+        val messagesUi by viewModel.state.collectAsState()
+        val isAdmin = Admin.isAdmin(messagesUi.username)
 
     LazyColumn(
         modifier = Modifier
@@ -371,10 +373,26 @@ fun MessagesScreen(viewModel: ChatViewModel) {
                         onClick = { selectedMessagesTab = 1 }
                     )
                 }
+
+                if (isAdmin) {
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        MessagesTab(
+                            label = "Feedback",
+                            selected = selectedMessagesTab == 2,
+                            onClick = { selectedMessagesTab = 2 }
+                        )
+                    }
+                }
             }
         }
 
-        if (selectedMessagesTab == 0) {
+        if (selectedMessagesTab == 2) {
+            item {
+                AdminInboxScreen(onBack = { selectedMessagesTab = 0 })
+            }
+        } else if (selectedMessagesTab == 0) {
             if (friends.isEmpty()) {
                 item {
                     Text(

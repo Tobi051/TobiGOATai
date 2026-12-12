@@ -637,7 +637,7 @@ if (items.isEmpty() && !isLoading) {
                                                         <iframe
                                                             width="100%"
                                                             height="100%"
-                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=1&mute=0&controls=1&rel=0&playsinline=1"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=1&rel=0&playsinline=1"
                                                             title="YouTube video player"
                                                             referrerpolicy="strict-origin-when-cross-origin"
                                                             frameborder="0"

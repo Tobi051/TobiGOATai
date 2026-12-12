@@ -423,138 +423,14 @@ fun MainTabs(viewModel: ChatViewModel) {
 @Composable
 fun SettingsScreen(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsState()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(tr("Einstellungen")) },
-                navigationIcon = {
-                    IconButton(onClick = viewModel::closeSettings) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(padding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            val context = LocalContext.current
-            val versionName = remember(context) {
-                runCatching {
-                    context.packageManager.getPackageInfo(context.packageName, 0).versionName
-                }.getOrNull() ?: "1.1"
-            }
-
-            Text("TobiGOAT-v $versionName", style = MaterialTheme.typography.titleMedium)
-
-            UpdateSettingsSection()
-
-            Button(
-                onClick = viewModel::logout,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(tr("Abmelden"))
-            }
-
-            Text(tr("Sprache"), style = MaterialTheme.typography.titleMedium)
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { viewModel.setLanguage("de") },
-                    colors = if (state.language == "de") {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                ) {
-                    Text("Deutsch")
-                }
-
-                Button(
-                    onClick = { viewModel.setLanguage("en") },
-                    colors = if (state.language == "en") {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                ) {
-                    Text("English")
-                }
-            }
-
-            Text(tr("Dunkelmodus"), style = MaterialTheme.typography.titleMedium)
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Switch(
-                    checked = state.darkMode,
-                    onCheckedChange = viewModel::setDarkMode
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(if (state.darkMode) tr("An") else tr("Aus"))
-            }
-
-            Spacer(Modifier.height(8.dp))
-            ColorSettingsSection(state.darkMode)
-            Spacer(Modifier.height(8.dp))
-
-            var showSafeOff by remember { mutableStateOf(false) }
-            if (showSafeOff) {
-                SafeSearchOffDialog(
-                    onConfirm = {
-                        SafeSearchStore.setEnabled(false)
-                        FeedRefresh.pendingRefresh.value = true
-                        showSafeOff = false
-                    },
-                    onDismiss = { showSafeOff = false }
-                )
-            }
-
-            Text(tr("Anstößige Videos filtern"), style = MaterialTheme.typography.titleMedium)
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = SafeSearchStore.enabled.value,
-                    onCheckedChange = { want ->
-                        if (want) {
-                            SafeSearchStore.setEnabled(true)
-                            FeedRefresh.pendingRefresh.value = true
-                        } else {
-                            showSafeOff = true
-                        }
-                    }
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(if (SafeSearchStore.enabled.value) tr("An") else tr("Aus"))
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            Spacer(Modifier.height(20.dp))
-
-            Button(
-                onClick = viewModel::logout,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(tr("Abmelden"))
-            }
-        }
-    }
+    NewSettingsScreen(
+        language = state.language,
+        darkMode = state.darkMode,
+        onBack = { viewModel.closeSettings() },
+        onLanguageChange = { viewModel.setLanguage(it) },
+        onDarkModeChange = { viewModel.setDarkMode(it) },
+        onLogout = { viewModel.logout() }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

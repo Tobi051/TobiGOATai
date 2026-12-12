@@ -1,4 +1,7 @@
 package de.du.tobigoatai
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +66,9 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
     var message by remember(targetUserId) { mutableStateOf("") }
     var photoBitmap by remember(targetUserId) { mutableStateOf<android.graphics.Bitmap?>(null) }
     val scope = rememberCoroutineScope()
+    var showBlockConfirm by remember(targetUserId) { mutableStateOf(false) }
+    var blockBusy by remember(targetUserId) { mutableStateOf(false) }
+    var blockedDone by remember(targetUserId) { mutableStateOf(false) }
 
     LaunchedEffect(token, targetUserId) {
         profile = null
@@ -132,6 +138,39 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
             val songs = data.optJSONArray("likedSongs")
 
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                if (blockedDone) {
+                    Text("Nutzer gesperrt.", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+                } else {
+                    OutlinedButton(
+                        onClick = { showBlockConfirm = true },
+                        enabled = !blockBusy,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    ) { Text(if (blockBusy) "Sperre..." else "Person sperren") }
+                }
+                if (showBlockConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { if (!blockBusy) showBlockConfirm = false },
+                        title = { Text("Person sperren?") },
+                        text = { Text("Du siehst dann keine Inhalte dieser Person mehr und sie kann dir nicht mehr folgen.") },
+                        confirmButton = {
+                            TextButton(enabled = !blockBusy, onClick = {
+                                blockBusy = true
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { ServerApi.blockUser(token, targetUserId) }
+                                        blockedDone = true
+                                    } catch (e: Exception) {
+                                        message = e.message ?: "Sperren fehlgeschlagen."
+                                    } finally {
+                                        blockBusy = false
+                                        showBlockConfirm = false
+                                    }
+                                }
+                            }) { Text("Sperren") }
+                        },
+                        dismissButton = { TextButton(enabled = !blockBusy, onClick = { showBlockConfirm = false }) { Text("Abbrechen") } }
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()

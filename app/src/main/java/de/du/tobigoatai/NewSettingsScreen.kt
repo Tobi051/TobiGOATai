@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val BgC = Color(0xFF0B0B10)
 private val CardC = Color(0xFF16161D)
@@ -132,6 +134,12 @@ fun NewSettingsScreen(
     val push = pref("push", true)
     val msgs = pref("messages", true)
     val priv = pref("private_account", false)
+    var showBlocked by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    val accountToken = ServerApi.authToken ?: ""
+    LaunchedEffect(accountToken) {
+        try { val p = withContext(Dispatchers.IO) { ServerApi.getProfile(accountToken) }; priv.value = p.optBoolean("profilePrivate", false) } catch (_: Exception) {}
+    }
 
     var checking by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
@@ -250,9 +258,9 @@ fun NewSettingsScreen(
 
         val green = Color(0xFF4ADE80)
         Section("DATENSCHUTZ & SICHERHEIT", green) {
-            Row2("\uD83D\uDD12", Color(0xFF22C55E), "Privates Konto", "Nur Freunde sehen deine Inhalte", true) { Toggle(priv, "private_account", Color(0xFF16A34A)) }
+            Row2("\uD83D\uDD12", Color(0xFF22C55E), "Privates Konto", "Nur Freunde sehen deine Inhalte", true) { Toggle(priv, "private_account", Color(0xFF16A34A)) { want -> scope.launch { try { withContext(Dispatchers.IO) { ServerApi.setPrivateAccount(accountToken, want) } } catch (_: Exception) {} } } }
             Row2("\uD83D\uDD11", Color(0xFF22C55E), "Passwort \u00e4ndern", onClick = onChangePassword) { Chevron() }
-            Row2("\uD83D\uDEE1", Color(0xFF22C55E), "Blockierte Nutzer", "Wen du blockiert hast", onClick = onBlockedUsers) { Chevron() }
+            Row2("\uD83D\uDEE1", Color(0xFF22C55E), "Blockierte Nutzer", "Wen du blockiert hast", onClick = { showBlocked = true }) { Chevron() }
         }
 
         val sky = Color(0xFF38BDF8)
@@ -266,7 +274,6 @@ fun NewSettingsScreen(
         Column(Modifier.padding(top = 24.dp)) {
             Text("KONTO", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
-            AccountExtrasSection(token = ServerApi.authToken ?: "", onAccountDeleted = onLogout)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF3A3A4A)),
@@ -275,7 +282,7 @@ fun NewSettingsScreen(
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A1215))
                 .border(1.dp, Color(0xFF7F1D1D), RoundedCornerShape(16.dp))
-                .clickable { confirmDelete = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                .clickable { showDelete = true }.padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Konto l\u00f6schen", color = Color(0xFFFCA5A5), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("Alle Daten werden dauerhaft gel\u00f6scht", color = Color(0xFFF87171), fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -292,6 +299,9 @@ fun NewSettingsScreen(
         onConfirm = { SafeSearchStore.setEnabled(false); FeedRefresh.pendingRefresh.value = true; showSafeOff = false },
         onDismiss = { showSafeOff = false })
     dl?.let { UpdateDownloadDialog(ctx, it) { dl = null } }
+
+    if (showBlocked) BlockedUsersDialog(token = accountToken, onDismiss = { showBlocked = false })
+    if (showDelete) DeleteAccountDialog(token = accountToken, onDismiss = { showDelete = false }, onDeleted = { showDelete = false; onLogout() })
 
     if (confirmDelete) {
         AlertDialog(

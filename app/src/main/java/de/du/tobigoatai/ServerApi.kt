@@ -210,6 +210,116 @@ object ServerApi {
         return JSONObject(response)
     }
 
+    fun changePassword(token: String, oldPassword: String, newPassword: String): JSONObject {
+        val url = URL(baseUrl + "/api/change-password")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("oldPassword", oldPassword)
+        json.put("newPassword", newPassword)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
+    fun deleteAccount(token: String, password: String): JSONObject {
+        val url = URL(baseUrl + "/api/delete-account")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("password", password)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
+    fun blockUser(token: String, userId: String): JSONObject {
+        val url = URL(baseUrl + "/api/block")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("userId", userId)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
+    fun unblockUser(token: String, userId: String): JSONObject {
+        val url = URL(baseUrl + "/api/unblock")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("userId", userId)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
+    fun getBlocked(token: String): JSONObject {
+        val url = URL(baseUrl + "/api/blocked")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
+    fun setPrivateAccount(token: String, isPrivate: Boolean): JSONObject {
+        val url = URL(baseUrl + "/api/private")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("private", isPrivate)
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw ApiException(code, parseError(response))
+        return JSONObject(response)
+    }
+
     private fun parseError(response: String): String {
         return try {
             JSONObject(response).optString("error", "Unbekannter Fehler")
