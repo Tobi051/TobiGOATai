@@ -56,7 +56,8 @@ object ServerApi {
         OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
 
         val code = conn.responseCode
-        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val response = stream?.bufferedReader()?.use { it.readText() } ?: ""
         conn.disconnect()
 
         if (code != 201) throw ApiException(code, parseError(response))
