@@ -513,6 +513,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                         ShareSongSheet(
                             titleSong = ps.title,
                             artistSong = ps.artist,
+                            songId = ps.id,
                             token = token,
                             onDismiss = { shareSong = null },
                             onResult = { shareStatus = it }

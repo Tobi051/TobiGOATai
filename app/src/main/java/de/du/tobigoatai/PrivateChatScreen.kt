@@ -284,9 +284,9 @@ fun PrivateChatScreen(
                                 )
                             ) {
                                 val sharedId = remember(message.text) { extractSharedVideoId(message.text) }
-                                if (sharedId != null) {
+                                if (sharedId != null || message.text.contains("#song:")) {
                                     SharedMediaCard(
-                                        videoId = sharedId,
+                                        videoId = sharedId.orEmpty(),
                                         caption = sharedCaption(message.text)
                                     )
                                 } else {

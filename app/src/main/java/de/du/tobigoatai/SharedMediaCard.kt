@@ -43,6 +43,10 @@ fun sharedCaption(text: String): String =
 
 @Composable
 fun SharedMediaCard(videoId: String, caption: String) {
+    if (caption.contains("#song:")) {
+        SharedSongCard(caption)
+        return
+    }
     Column(
         modifier = Modifier
             .width(240.dp)

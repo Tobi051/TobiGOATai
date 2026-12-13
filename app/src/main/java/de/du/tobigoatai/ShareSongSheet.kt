@@ -22,6 +22,7 @@ import java.net.URL
 fun ShareSongSheet(
     titleSong: String,
     artistSong: String,
+    songId: String = "",
     token: String,
     onDismiss: () -> Unit,
     onResult: (String) -> Unit = {}
@@ -33,6 +34,7 @@ fun ShareSongSheet(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Pair<String, String>?>(null) }
     var message by remember { mutableStateOf("") }
+    val SONGTAG = if (songId.isNotBlank()) "\n#song:$songId" else ""
 
     LaunchedEffect(token) {
         friends = withContext(Dispatchers.IO) {
@@ -80,6 +82,7 @@ fun ShareSongSheet(
                         append(titleSong)
                         if (artistSong.isNotBlank()) append(" – ").append(artistSong)
                         if (message.isNotBlank()) append("\n\n").append(message)
+                        append(SONGTAG)
                     }
                     scope.launch {
                         try {
