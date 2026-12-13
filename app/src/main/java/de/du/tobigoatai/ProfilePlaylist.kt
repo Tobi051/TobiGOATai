@@ -205,6 +205,8 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
                             .padding(end = 12.dp)
                     )
 
+                    var shareStatus by remember { mutableStateOf<String?>(null) }
+                    ShareStatusBanner(shareStatus) { shareStatus = null }
                     if (showShareSheet) {
                         ShareVideoSheet(
                             video = item,
@@ -215,13 +217,18 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
                                     try {
                                         val tk = feedToken(ctx)
                                         val owner = ownerIdFromJwt(tk)
-                                        if (tk.isNotBlank() && owner.isNotBlank()) {
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        if (tk.isBlank() || owner.isBlank()) {
+                                            shareStatus = "Teilen: Token/Nutzer fehlt"
+                                        } else {
+                                            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                 LocalChatStore(ctx, owner).use { it.queueOutgoing(peerId, text) }
                                                 ChatTransport.sync(ctx, owner, peerId, tk, activePeerId = null)
                                             }
+                                            shareStatus = if (res.sent > 0) "Geteilt (${res.sent})" else "Nicht gesendet (0)"
                                         }
-                                    } catch (_: Exception) { }
+                                    } catch (e: Exception) {
+                                        shareStatus = "Teilen fehlgeschlagen: ${e.message}"
+                                    }
                                 }
                             }
                         )

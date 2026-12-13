@@ -722,17 +722,7 @@ update = { webView ->
                         // Aktions-Buttons rechts (Overlay, Videobereich unveraendert)
                         var showShareSheet by remember { mutableStateOf(false) }
                         var shareStatus by remember { mutableStateOf<String?>(null) }
-                        if (shareStatus != null) {
-                            androidx.compose.material3.AlertDialog(
-                                onDismissRequest = { shareStatus = null },
-                                confirmButton = {
-                                    androidx.compose.material3.TextButton(onClick = { shareStatus = null }) {
-                                        androidx.compose.material3.Text("OK")
-                                    }
-                                },
-                                text = { androidx.compose.material3.Text(shareStatus!!) }
-                            )
-                        }
+                        ShareStatusBanner(shareStatus) { shareStatus = null }
                         var showPlaylistSheet by remember { mutableStateOf(false) }
                         VideoActionRail(
                             liked = LikedVideosStore.isLiked(item.videoId),
@@ -853,7 +843,7 @@ internal fun ownerIdFromJwt(token: String): String {
             android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
         ).toString(Charsets.UTF_8)
         val o = org.json.JSONObject(json)
-        o.optString("sub").ifBlank { o.optString("userId") }
+        o.optString("id").ifBlank { o.optString("sub") }.ifBlank { o.optString("userId") }
     } catch (_: Exception) { "" }
 }
 

@@ -23,7 +23,8 @@ fun ShareSongSheet(
     titleSong: String,
     artistSong: String,
     token: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onResult: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -83,13 +84,18 @@ fun ShareSongSheet(
                     scope.launch {
                         try {
                             val owner = ownerIdFromJwt(token)
-                            if (token.isNotBlank() && owner.isNotBlank()) {
-                                withContext(Dispatchers.IO) {
+                            if (token.isBlank() || owner.isBlank()) {
+                                onResult("Teilen: Token/Nutzer fehlt")
+                            } else {
+                                val res = withContext(Dispatchers.IO) {
                                     LocalChatStore(context, owner).use { it.queueOutgoing(peer.first, text) }
                                     ChatTransport.sync(context, owner, peer.first, token, activePeerId = null)
                                 }
+                                onResult(if (res.sent > 0) "Geteilt (${res.sent})" else "Nicht gesendet (0)")
                             }
-                        } catch (_: Exception) { }
+                        } catch (e: Exception) {
+                            onResult("Teilen fehlgeschlagen: ${e.message}")
+                        }
                     }
                     onDismiss()
                 },

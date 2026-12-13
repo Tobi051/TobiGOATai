@@ -507,12 +507,15 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                         }
                     }
                     var shareSong by remember { mutableStateOf<ProfileSong?>(null) }
+                    var shareStatus by remember { mutableStateOf<String?>(null) }
+                    ShareStatusBanner(shareStatus) { shareStatus = null }
                     shareSong?.let { ps ->
                         ShareSongSheet(
                             titleSong = ps.title,
                             artistSong = ps.artist,
                             token = token,
-                            onDismiss = { shareSong = null }
+                            onDismiss = { shareSong = null },
+                            onResult = { shareStatus = it }
                         )
                     }
                     LazyVerticalGrid(
