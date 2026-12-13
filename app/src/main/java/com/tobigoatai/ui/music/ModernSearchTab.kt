@@ -73,7 +73,8 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                 state.isSearching && state.results.isEmpty() -> items(6) { SkeletonRow() }
                 state.error != null -> item { MessageCard("Suche fehlgeschlagen", state.error, "Erneut", { viewModel.search() }) }
                 state.results.isEmpty() && state.query.isNotBlank() -> item { MessageCard("Nichts gefunden", "Versuch es mit einem anderen Begriff.", null, null) }
-                state.results.isEmpty() -> item { QuickSearches(viewModel) }
+                state.results.isEmpty() && !state.hideSuggestions -> item { QuickSearches(viewModel) }
+                state.results.isEmpty() && state.hideSuggestions -> item { }
                 else -> {
                     item {
                         Text(
@@ -134,13 +135,11 @@ private fun SearchField(state: MusicUiState, viewModel: MusicViewModel, kb: andr
             keyboardActions = KeyboardActions(onSearch = { viewModel.search(); kb?.hide() }),
             modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
         )
-        if (state.query.isNotBlank()) {
-            Box(
-                Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF))
-                    .clickable { viewModel.onQueryChange(""); viewModel.search() },
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.Close, "Löschen", tint = Ash, modifier = Modifier.size(12.dp)) }
-        }
+        Box(
+            Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF))
+                .clickable { viewModel.clearSearch() },
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.Close, "Alles löschen", tint = Ash, modifier = Modifier.size(13.dp)) }
     }
 }
 
@@ -319,12 +318,12 @@ private fun QuickSearches(viewModel: MusicViewModel) {
     val cats = listOf(
         QuickCat("Lofi", "Lofi", Color(0xFFA855F7), Color(0x24A855F7), "\uD83C\uDFA7"),
         QuickCat("Deutschrap", "Deutschrap", Accent, Color(0x2414B8A6), "\uD83C\uDF99\uFE0F"),
-        QuickCat("Charts", "Alan Walker", Color(0xFF3B82F6), Color(0x243B82F6), "\uD83D\uDCC8"),
-        QuickCat("Jazz", "Midnight", Color(0xFFF59E0B), Color(0x24F59E0B), "\uD83C\uDFB7"),
-        QuickCat("Workout", "Live", Color(0xFFF43F5E), Color(0x24F43F5E), "\uD83C\uDFCB\uFE0F"),
+        QuickCat("Charts", "Charts", Color(0xFF3B82F6), Color(0x243B82F6), "\uD83D\uDCC8"),
+        QuickCat("Jazz", "Jazz", Color(0xFFF59E0B), Color(0x24F59E0B), "\uD83C\uDFB7"),
+        QuickCat("Workout", "Workout", Color(0xFFF43F5E), Color(0x24F43F5E), "\uD83C\uDFCB\uFE0F"),
         QuickCat("Chill", "Chill", Color(0xFF10B981), Color(0x2410B981), "\u2615"),
-        QuickCat("Piano", "Alone", Color(0xFF8B5CF6), Color(0x248B5CF6), "\uD83C\uDFB9"),
-        QuickCat("80er", "Mix", Color(0xFFEC4899), Color(0x24EC4899), "\uD83D\uDCBF")
+        QuickCat("Piano", "Piano", Color(0xFF8B5CF6), Color(0x248B5CF6), "\uD83C\uDFB9"),
+        QuickCat("80er", "80er", Color(0xFFEC4899), Color(0x24EC4899), "\uD83D\uDCBF")
     )
     Column {
         Text("SCHNELL SUCHEN", color = Ash, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, modifier = Modifier.padding(vertical = 6.dp))

@@ -321,6 +321,74 @@ object ServerApi {
         return JSONObject(response)
     }
 
+    fun getVideoPlaylists(token: String): org.json.JSONArray {
+        val url = URL(baseUrl + "/api/video-playlists")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw Exception(parseError(response))
+        return org.json.JSONArray(response)
+    }
+
+    fun addVideoToPlaylist(token: String, name: String, videoId: String, title: String, thumbnail: String?): JSONObject {
+        val url = URL(baseUrl + "/api/video-playlists")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val json = JSONObject()
+        json.put("name", name)
+        if (videoId.isNotBlank()) {
+            val video = JSONObject()
+            video.put("videoId", videoId)
+            video.put("title", title)
+            if (thumbnail != null) video.put("thumbnail", thumbnail)
+            json.put("video", video)
+        }
+        OutputStreamWriter(conn.outputStream).use { it.write(json.toString()) }
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
+    fun removeVideoFromPlaylist(token: String, playlistId: String, videoId: String): JSONObject {
+        val url = URL(baseUrl + "/api/video-playlists/" + playlistId + "/" + videoId)
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "DELETE"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
+    fun deleteVideoPlaylist(token: String, playlistId: String): JSONObject {
+        val url = URL(baseUrl + "/api/video-playlists/" + playlistId)
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "DELETE"
+        conn.setRequestProperty("Authorization", "Bearer " + token)
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        val code = conn.responseCode
+        val response = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        if (code != 200) throw Exception(parseError(response))
+        return JSONObject(response)
+    }
+
     private fun parseError(response: String): String {
         return try {
             JSONObject(response).optString("error", "Unbekannter Fehler")

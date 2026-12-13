@@ -1,4 +1,7 @@
 package de.du.tobigoatai
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.zIndex
 
 import android.content.Context
@@ -68,6 +71,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.net.URL
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.MoreVert
 
 data class VideoItem(
     val videoId: String,
@@ -81,6 +88,13 @@ fun VideoFeedScreen(musicViewModel: MusicViewModel) {
 val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do", "AIzaSyCAvs_39tLdQxISIvilC7CzZls02TSd5Yc", "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"); var keyIndex = 0; var apiKey = apiKeys[keyIndex]
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
+    remember {
+        VideoPlaylistStore.init(context)
+        VideoPlaylistStore.setUser(ownerIdFromJwt(feedToken(context)))
+        VideoPlaylistStore.setToken(feedToken(context))
+        VideoPlaylistStore.syncFromServer()
+        true
+    }
     remember { SafeSearchStore.init(context); true }
     val prefs = remember { context.getSharedPreferences("tobigoatai", Context.MODE_PRIVATE) }
     val seenIds = remember { mutableStateOf(prefs.getStringSet("seenIds", emptySet())!!.toMutableSet()) }
@@ -705,19 +719,66 @@ update = { webView ->
                             )
                         }
 
-                        // Like-Button rechts (rot wenn gelikt, weiß wenn nicht)
-                        val liked = LikedVideosStore.isLiked(item.videoId)
-                        IconButton(
-                            onClick = { LikedVideosStore.toggle(item) },
+                        // Aktions-Buttons rechts (Overlay, Videobereich unveraendert)
+                        var showShareSheet by remember { mutableStateOf(false) }
+                        var showPlaylistSheet by remember { mutableStateOf(false) }
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .padding(end = 16.dp)
+                                .padding(end = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Icon(
-                                imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = "Like",
-                                tint = if (liked) Color.Red else themeColor("feed_text"),
-                                modifier = Modifier.size(32.dp)
+                            val liked = LikedVideosStore.isLiked(item.videoId)
+                            FeedActionButton(onClick = { likeWithPop() }) {
+                                Icon(
+                                    imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                    contentDescription = "Like",
+                                    tint = if (liked) Color.Red else Color.White,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            FeedActionButton(onClick = { showShareSheet = true }) {
+                                Icon(Icons.Filled.Send, "Teilen",
+                                    tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                            FeedActionButton(onClick = { showPlaylistSheet = true }) {
+                                Icon(Icons.Filled.PlaylistAdd, "Playlist",
+                                    tint = Color.White, modifier = Modifier.size(26.dp))
+                            }
+                            FeedActionButton(onClick = { }) {
+                                Icon(Icons.Filled.MoreVert, "Mehr",
+                                    tint = Color.White, modifier = Modifier.size(26.dp))
+                            }
+                        }
+
+                        if (showShareSheet) {
+                            ShareVideoSheet(
+                                video = item,
+                                token = feedToken(context),
+                                onDismiss = { showShareSheet = false },
+                                onSend = { peerId, text ->
+                                    scope.launch {
+                                        try {
+                                            val tk = feedToken(context)
+                                            val owner = ownerIdFromJwt(tk)
+                                            if (tk.isNotBlank() && owner.isNotBlank()) {
+                                                withContext(Dispatchers.IO) {
+                                                    LocalChatStore(context, owner).use { it.queueOutgoing(peerId, text) }
+                                                    ChatTransport.sync(context, owner, peerId, tk, activePeerId = null)
+                                                }
+                                            }
+                                        } catch (_: Exception) { }
+                                    }
+                                }
+                            )
+                        }
+
+                        if (showPlaylistSheet) {
+                            VideoPlaylistSheet(
+                                videoId = item.videoId,
+                                onDismiss = { showPlaylistSheet = false },
+                                onSaved = { showPlaylistSheet = false }
                             )
                         }
 
@@ -766,4 +827,41 @@ fun formatViews(count: Long): String = when {
     count >= 1_000_000 -> String.format("%.1f Mio. Aufrufe", count / 1_000_000.0).replace(".", ",")
     count >= 1_000 -> "${count / 1_000} Tsd. Aufrufe"
     else -> "$count Aufrufe"
+}
+
+
+private fun feedToken(context: android.content.Context): String {
+    val p = context.getSharedPreferences("tobigoatai", android.content.Context.MODE_PRIVATE)
+    for (k in listOf("authToken", "token", "jwt", "sessionToken")) {
+        val v = p.getString(k, null)
+        if (!v.isNullOrBlank()) return v
+    }
+    return ""
+}
+
+private fun ownerIdFromJwt(token: String): String {
+    return try {
+        val parts = token.split(".")
+        if (parts.size < 2) return ""
+        val json = android.util.Base64.decode(
+            parts[1],
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+        ).toString(Charsets.UTF_8)
+        val o = org.json.JSONObject(json)
+        o.optString("sub").ifBlank { o.optString("userId") }
+    } catch (_: Exception) { "" }
+}
+
+@Composable
+private fun FeedActionButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
 }

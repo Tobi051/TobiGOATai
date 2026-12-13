@@ -520,27 +520,97 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                     }
                 }
                 2 -> {
-                    val entries = music.playlists.entries.toList()
-                    val plItems = entries.mapIndexed { i, e ->
-                        PublicProfileItem("p$i", e.key, "${e.value.size} Songs", e.value.firstOrNull()?.thumbnail ?: "")
-                    }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(plItems, key = { it.id }) { item ->
-                            PublicItemTile(
-                                item = item,
-                                onClick = {
-                                    val idx = item.id.drop(1).toIntOrNull()
-                                    val e = idx?.let { entries.getOrNull(it) }
-                                    if (e != null) PlaylistViewerState.open(e.key, e.value)
-                                },
-                                onMenuClick = { }
-                            )
+                    var videoMode by remember { mutableStateOf(false) }
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text("Songs",
+                                modifier = Modifier.clickable { videoMode = false }.padding(end = 16.dp),
+                                color = if (!videoMode) Color(0xFFF4F4F8) else Color(0xFF9A9AA8))
+                            Text("Videos",
+                                modifier = Modifier.clickable { videoMode = true },
+                                color = if (videoMode) Color(0xFFF4F4F8) else Color(0xFF9A9AA8))
+                        }
+                        if (videoMode) {
+                            var openVideoPlaylist by remember { mutableStateOf<String?>(null) }
+                            val vEntries = VideoPlaylistStore.playlists.entries.toList()
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(3),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(vEntries, key = { it.key }) { e ->
+                                    PublicItemTile(
+                                        item = PublicProfileItem(
+                                            "v" + e.key,
+                                            e.key,
+                                            "${e.value.size} Videos",
+                                            e.value.firstOrNull()?.let { VideoPlaylistStore.thumbnail(it.videoId) } ?: ""
+                                        ),
+                                        onClick = { openVideoPlaylist = e.key },
+                                        onMenuClick = { }
+                                    )
+                                }
+                            }
+                            openVideoPlaylist?.let { vpName ->
+                                val vlist = VideoPlaylistStore.playlists[vpName] ?: emptyList()
+                                androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { openVideoPlaylist = null },
+                                    confirmButton = {
+                                        androidx.compose.material3.TextButton(onClick = { openVideoPlaylist = null }) {
+                                            androidx.compose.material3.Text("Schließen")
+                                        }
+                                    },
+                                    title = { androidx.compose.material3.Text(vpName) },
+                                    text = {
+                                        androidx.compose.foundation.lazy.LazyColumn {
+                                            items(count = vlist.size) { idx ->
+                                                val v = vlist[idx]
+                                                androidx.compose.foundation.layout.Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    coil.compose.AsyncImage(
+                                                        model = VideoPlaylistStore.thumbnail(v.videoId),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(56.dp)
+                                                    )
+                                                    androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
+                                                    androidx.compose.material3.Text(
+                                                        v.title.ifBlank { v.videoId },
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        } else {
+                            val entries = music.playlists.entries.toList()
+                            val plItems = entries.mapIndexed { i, e ->
+                                PublicProfileItem("p$i", e.key, "${e.value.size} Songs", e.value.firstOrNull()?.thumbnail ?: "")
+                            }
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(3),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(plItems, key = { it.id }) { item ->
+                                    PublicItemTile(
+                                        item = item,
+                                        onClick = {
+                                            val idx = item.id.drop(1).toIntOrNull()
+                                            val e = idx?.let { entries.getOrNull(it) }
+                                            if (e != null) PlaylistViewerState.open(e.key, e.value)
+                                        },
+                                        onMenuClick = { }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

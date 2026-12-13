@@ -41,6 +41,7 @@ data class SearchResult(
     val youtubeVideoId: String? = null
 )
 data class MusicUiState(
+    val hideSuggestions: Boolean = false,
     val query: String = "",
     val results: List<SearchResult> = emptyList(),
     val isSearching: Boolean = false,
@@ -370,9 +371,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             mutableListOf()
         }
     }
-    fun onQueryChange(query: String) {
-        _uiState.value = _uiState.value.copy(query = query)
+    fun clearSearch() {
+        searchJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            query = "",
+            results = emptyList(),
+            isSearching = false,
+            error = null,
+            hideSuggestions = false
+        )
     }
+
+    fun onQueryChange(query: String) {
+        _uiState.value = _uiState.value.copy(query = query, hideSuggestions = false)
+    }
+    private var searchJob: kotlinx.coroutines.Job? = null
+
     fun search() {
         val q = _uiState.value.query.trim()
         val previousYouTubeResults = _uiState.value.results.filter { it.source == "YouTube" }
@@ -385,7 +399,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
             return
         }
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
             val audiusSongs = try {
                 fetchAudius(q)
