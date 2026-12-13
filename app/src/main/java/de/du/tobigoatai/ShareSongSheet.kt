@@ -25,6 +25,7 @@ fun ShareSongSheet(
     titleSong: String,
     artistSong: String,
     songId: String = "",
+    songArt: String = "",
     token: String,
     onDismiss: () -> Unit,
     onResult: (String) -> Unit = {}
@@ -37,6 +38,7 @@ fun ShareSongSheet(
     var selected by remember { mutableStateOf<Pair<String, String>?>(null) }
     var message by remember { mutableStateOf("") }
     val SONGTAG = if (songId.isNotBlank()) "\n#song:$songId" else ""
+    val SONGART = if (songArt.isNotBlank()) "\n#art:$songArt" else ""
 
     LaunchedEffect(token) {
         friends = withContext(Dispatchers.IO) {
@@ -85,6 +87,7 @@ fun ShareSongSheet(
                         if (artistSong.isNotBlank()) append(" – ").append(artistSong)
                         if (message.isNotBlank()) append("\n\n").append(message)
                         append(SONGTAG)
+                        append(SONGART)
                     }
                     scope.launch {
                         try {

@@ -514,6 +514,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                             titleSong = ps.title,
                             artistSong = ps.artist,
                             songId = ps.id,
+                            songArt = ps.coverUrl,
                             token = token,
                             onDismiss = { shareSong = null },
                             onResult = { shareStatus = it }
