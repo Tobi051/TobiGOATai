@@ -283,21 +283,29 @@ fun PrivateChatScreen(
                                     vertical = 5.dp
                                 )
                             ) {
-                                Text(
-                                    text = message.text,
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    modifier = Modifier.padding(
-                                        end = if (message.timeLabel.isNotBlank()) 42.dp else 0.dp
+                                val sharedId = remember(message.text) { extractSharedVideoId(message.text) }
+                                if (sharedId != null) {
+                                    SharedMediaCard(
+                                        videoId = sharedId,
+                                        caption = sharedCaption(message.text)
                                     )
-                                )
-                                if (message.timeLabel.isNotBlank()) {
+                                } else {
                                     Text(
-                                        text = message.timeLabel,
-                                        color = Color.White.copy(alpha = 0.45f),
-                                        fontSize = 9.sp,
-                                        modifier = Modifier.align(Alignment.BottomEnd)
+                                        text = message.text,
+                                        color = Color.White,
+                                        fontSize = 15.sp,
+                                        modifier = Modifier.padding(
+                                            end = if (message.timeLabel.isNotBlank()) 42.dp else 0.dp
+                                        )
                                     )
+                                    if (message.timeLabel.isNotBlank()) {
+                                        Text(
+                                            text = message.timeLabel,
+                                            color = Color.White.copy(alpha = 0.45f),
+                                            fontSize = 9.sp,
+                                            modifier = Modifier.align(Alignment.BottomEnd)
+                                        )
+                                    }
                                 }
                             }
                         }
