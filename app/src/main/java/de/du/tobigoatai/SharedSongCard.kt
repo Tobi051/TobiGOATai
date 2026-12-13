@@ -23,7 +23,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.tobigoatai.ui.music.MusicViewModel
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private data class SharedSong(
     val title: String,
@@ -99,8 +104,28 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
     val musicVm: MusicViewModel = viewModel()
     val ui by musicVm.uiState.collectAsState()
 
-    val spinning = song.id != null && ui.currentPlayingId == song.id && ui.isPlaying
+    val spinning = song.id != null && ui.currentPlayingId == song.id
     var angle by remember { mutableFloatStateOf(0f) }
+    var art by remember(song.id) { mutableStateOf(song.art.orEmpty()) }
+
+    LaunchedEffect(song.id, song.art) {
+        if (art.isBlank() && song.id != null) {
+            art = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = URL("https://api.audius.co/v1/tracks/${song.id}?app_name=TobE")
+                        .openConnection() as HttpURLConnection
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val data = JSONObject(body).getJSONObject("data")
+                    val artwork = data.opt("artwork")
+                    when (artwork) {
+                        is JSONObject -> artwork.optString("480x480")
+                        is String -> artwork
+                        else -> ""
+                    }
+                }.getOrDefault("")
+            }
+        }
+    }
 
     LaunchedEffect(spinning) {
         while (spinning) {
@@ -119,7 +144,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
     ) {
         VinylDisc(
             label = song.title,
-            art = song.art,
+            art = art,
             angle = angle,
             modifier = Modifier.size(78.dp)
         )
