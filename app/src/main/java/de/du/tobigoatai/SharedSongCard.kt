@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,12 +25,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.tobigoatai.ui.music.MusicViewModel
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import com.tobigoatai.ui.music.SearchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 private data class SharedSong(
     val title: String,
@@ -106,7 +109,15 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
 
     val spinning = song.id != null && ui.currentPlayingId == song.id
     var angle by remember { mutableFloatStateOf(0f) }
+    var showPlaylists by remember { mutableStateOf(false) }
     var art by remember(song.id) { mutableStateOf(song.art.orEmpty()) }
+
+    LaunchedEffect(spinning) {
+        while (spinning) {
+            angle = (angle + 1.2f) % 360f
+            delay(30)
+        }
+    }
 
     LaunchedEffect(song.id, song.art) {
         if (art.isBlank() && song.id != null) {
@@ -116,8 +127,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
                         .openConnection() as HttpURLConnection
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val data = JSONObject(body).getJSONObject("data")
-                    val artwork = data.opt("artwork")
-                    when (artwork) {
+                    when (val artwork = data.opt("artwork")) {
                         is JSONObject -> artwork.optString("480x480")
                         is String -> artwork
                         else -> ""
@@ -127,16 +137,17 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
         }
     }
 
-    LaunchedEffect(spinning) {
-        while (spinning) {
-            angle = (angle + 1.2f) % 360f
-            delay(30)
-        }
-    }
+    val result = SearchResult(
+        id = song.id.orEmpty(),
+        title = song.title,
+        artist = song.artist,
+        thumbnail = art.takeIf { it.isNotBlank() }
+    )
+    val liked = song.id != null && ui.likedSongs.any { it.id == song.id }
 
     Row(
         modifier
-            .width(268.dp)
+            .width(272.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF16161F))
             .padding(10.dp),
@@ -188,6 +199,54 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                if (liked) "♥" else "♡",
+                color = if (liked) Color(0xFFFF5C7A) else Color(0xFFB9B9C6),
+                fontSize = 22.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { if (song.id != null) musicVm.toggleLike(result) }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+            Box {
+                Text(
+                    "+",
+                    color = Color(0xFFB9B9C6),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { showPlaylists = true }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+                DropdownMenu(
+                    expanded = showPlaylists,
+                    onDismissRequest = { showPlaylists = false }
+                ) {
+                    if (ui.playlists.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("Keine Playlist") },
+                            onClick = { showPlaylists = false }
+                        )
+                    } else {
+                        ui.playlists.keys.forEach { name ->
+                            DropdownMenuItem(
+                                text = { Text(name) },
+                                onClick = {
+                                    if (song.id != null) musicVm.addToPlaylist(name, result)
+                                    showPlaylists = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
