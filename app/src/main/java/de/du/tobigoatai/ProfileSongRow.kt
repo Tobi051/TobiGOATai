@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -39,7 +40,8 @@ data class ProfileSong(
 fun LazyGridScope.profileSongRows(
     songs: List<ProfileSong>,
     onSongClick: (ProfileSong) -> Unit,
-    onPlayClick: (ProfileSong) -> Unit
+    onPlayClick: (ProfileSong) -> Unit,
+    onShareClick: (ProfileSong) -> Unit
 ) {
     items(
         items = songs,
@@ -49,7 +51,8 @@ fun LazyGridScope.profileSongRows(
         ProfileSongRow(
             song = song,
             onClick = { onSongClick(song) },
-            onPlayClick = { onPlayClick(song) }
+            onPlayClick = { onPlayClick(song) },
+            onShareClick = { onShareClick(song) }
         )
     }
 }
@@ -59,6 +62,7 @@ fun ProfileSongRow(
     song: ProfileSong,
     onClick: () -> Unit,
     onPlayClick: () -> Unit,
+    onShareClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -94,6 +98,22 @@ fun ProfileSongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        IconButton(onClick = onShareClick, modifier = Modifier.size(44.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(RowButtonBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Send,
+                    contentDescription = "Teilen: ${song.title}",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
         IconButton(onClick = onPlayClick, modifier = Modifier.size(44.dp)) {
             Box(

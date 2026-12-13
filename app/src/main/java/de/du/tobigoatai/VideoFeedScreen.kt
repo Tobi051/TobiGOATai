@@ -722,35 +722,16 @@ update = { webView ->
                         // Aktions-Buttons rechts (Overlay, Videobereich unveraendert)
                         var showShareSheet by remember { mutableStateOf(false) }
                         var showPlaylistSheet by remember { mutableStateOf(false) }
-                        Column(
+                        VideoActionRail(
+                            liked = LikedVideosStore.isLiked(item.videoId),
+                            onLikeClick = { likeWithPop() },
+                            onShareClick = { showShareSheet = true },
+                            onAddToPlaylistClick = { showPlaylistSheet = true },
+                            onMoreClick = { },
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .padding(end = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            val liked = LikedVideosStore.isLiked(item.videoId)
-                            FeedActionButton(onClick = { likeWithPop() }) {
-                                Icon(
-                                    imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                    contentDescription = "Like",
-                                    tint = if (liked) Color.Red else Color.White,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-                            FeedActionButton(onClick = { showShareSheet = true }) {
-                                Icon(Icons.Filled.Send, "Teilen",
-                                    tint = Color.White, modifier = Modifier.size(24.dp))
-                            }
-                            FeedActionButton(onClick = { showPlaylistSheet = true }) {
-                                Icon(Icons.Filled.PlaylistAdd, "Playlist",
-                                    tint = Color.White, modifier = Modifier.size(26.dp))
-                            }
-                            FeedActionButton(onClick = { }) {
-                                Icon(Icons.Filled.MoreVert, "Mehr",
-                                    tint = Color.White, modifier = Modifier.size(26.dp))
-                            }
-                        }
+                                .padding(end = 12.dp)
+                        )
 
                         if (showShareSheet) {
                             ShareVideoSheet(
@@ -839,7 +820,7 @@ private fun feedToken(context: android.content.Context): String {
     return ""
 }
 
-private fun ownerIdFromJwt(token: String): String {
+internal fun ownerIdFromJwt(token: String): String {
     return try {
         val parts = token.split(".")
         if (parts.size < 2) return ""

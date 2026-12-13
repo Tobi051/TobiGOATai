@@ -506,6 +506,15 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                             musicViewModel.playPlaylistSongs(music.likedSongs, idx)
                         }
                     }
+                    var shareSong by remember { mutableStateOf<ProfileSong?>(null) }
+                    shareSong?.let { ps ->
+                        ShareSongSheet(
+                            titleSong = ps.title,
+                            artistSong = ps.artist,
+                            token = token,
+                            onDismiss = { shareSong = null }
+                        )
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(1),
                         modifier = Modifier.fillMaxSize(),
@@ -515,7 +524,8 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                         profileSongRows(
                             songs = songRows,
                             onSongClick = { playSong(it) },
-                            onPlayClick = { playSong(it) }
+                            onPlayClick = { playSong(it) },
+                            onShareClick = { shareSong = it }
                         )
                     }
                 }
