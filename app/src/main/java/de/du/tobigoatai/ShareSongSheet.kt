@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -28,7 +30,7 @@ fun ShareSongSheet(
     onResult: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     val sheet = rememberModalBottomSheetState()
     var friends by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var query by remember { mutableStateOf("") }
