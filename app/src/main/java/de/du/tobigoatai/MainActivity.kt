@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -423,6 +424,7 @@ fun MainTabs(viewModel: ChatViewModel) {
 @Composable
 fun SettingsScreen(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsState()
+    BackHandler { viewModel.closeSettings() }
     var showFeedback by remember { mutableStateOf(false) }
     var showRequest by remember { mutableStateOf(false) }
 

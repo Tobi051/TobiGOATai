@@ -1,5 +1,6 @@
 package de.du.tobigoatai
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tobigoatai.ui.music.MiniMusicPlayer
@@ -32,6 +39,33 @@ import com.tobigoatai.ui.music.MusicViewModel
 fun MainNav(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsState()
     val selected = state.selectedTab
+    var showExitDialog by remember { mutableStateOf(false) }
+    val activity = LocalContext.current as? android.app.Activity
+
+    BackHandler {
+        if (selected == "CHAT") {
+            showExitDialog = true
+        } else {
+            viewModel.setTab("CHAT")
+        }
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(tr("App schliessen?")) },
+            text = { Text(tr("Moechtest du TobiGOATai wirklich beenden?")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitDialog = false
+                    activity?.finish()
+                }) { Text(tr("Ja")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) { Text(tr("Nein")) }
+            }
+        )
+    }
 
     val musicViewModel: MusicViewModel = viewModel()
 
