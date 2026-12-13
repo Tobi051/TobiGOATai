@@ -104,6 +104,26 @@ object VideoPlaylistStore {
         return true
     }
 
+    fun exists(name: String): Boolean = playlists.containsKey(name.trim())
+
+    fun createWithVideo(name: String, entry: VideoPlaylistEntry): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return false
+        val current = playlists[trimmed].orEmpty()
+        if (current.any { it.videoId == entry.videoId }) return true
+        playlists[trimmed] = current + entry
+        persist()
+        val t = token
+        if (t.isNotBlank()) scope.launch {
+            runCatching {
+                ServerApi.addVideoToPlaylist(t, trimmed, entry.videoId, entry.title,
+                    "https://img.youtube.com/vi/${entry.videoId}/hqdefault.jpg")
+            }
+            syncFromServer()
+        }
+        return true
+    }
+
     fun addToPlaylist(playlist: String, entry: VideoPlaylistEntry): Boolean {
         val current = playlists[playlist] ?: return false
         if (current.any { it.videoId == entry.videoId }) return false
