@@ -721,6 +721,18 @@ update = { webView ->
 
                         // Aktions-Buttons rechts (Overlay, Videobereich unveraendert)
                         var showShareSheet by remember { mutableStateOf(false) }
+                        var shareStatus by remember { mutableStateOf<String?>(null) }
+                        if (shareStatus != null) {
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { shareStatus = null },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(onClick = { shareStatus = null }) {
+                                        androidx.compose.material3.Text("OK")
+                                    }
+                                },
+                                text = { androidx.compose.material3.Text(shareStatus!!) }
+                            )
+                        }
                         var showPlaylistSheet by remember { mutableStateOf(false) }
                         VideoActionRail(
                             liked = LikedVideosStore.isLiked(item.videoId),
@@ -744,7 +756,7 @@ update = { webView ->
                                         val owner = ownerIdFromJwt(tk)
                                         if (tk.isBlank() || owner.isBlank()) {
                                             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                android.widget.Toast.makeText(context, "Teilen: Token/Nutzer fehlt", android.widget.Toast.LENGTH_LONG).show()
+                                                shareStatus = "Teilen: Token/Nutzer fehlt"
                                             }
                                             return@launch
                                         }
@@ -755,11 +767,11 @@ update = { webView ->
                                             }
                                             val msg = if (res.sent > 0) "Geteilt (${res.sent})" else "Nicht gesendet (0)"
                                             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                                shareStatus = msg
                                             }
                                         } catch (e: Exception) {
                                             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                android.widget.Toast.makeText(context, "Teilen fehlgeschlagen: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                                                shareStatus = "Teilen fehlgeschlagen: ${e.message}"
                                             }
                                         }
                                     }
