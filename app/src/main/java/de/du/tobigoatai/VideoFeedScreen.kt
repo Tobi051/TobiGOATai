@@ -740,16 +740,28 @@ update = { webView ->
                                 onDismiss = { showShareSheet = false },
                                 onSend = { peerId, text ->
                                     scope.launch {
-                                        try {
-                                            val tk = feedToken(context)
-                                            val owner = ownerIdFromJwt(tk)
-                                            if (tk.isNotBlank() && owner.isNotBlank()) {
-                                                withContext(Dispatchers.IO) {
-                                                    LocalChatStore(context, owner).use { it.queueOutgoing(peerId, text) }
-                                                    ChatTransport.sync(context, owner, peerId, tk, activePeerId = null)
-                                                }
+                                        val tk = feedToken(context)
+                                        val owner = ownerIdFromJwt(tk)
+                                        if (tk.isBlank() || owner.isBlank()) {
+                                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                android.widget.Toast.makeText(context, "Teilen: Token/Nutzer fehlt", android.widget.Toast.LENGTH_LONG).show()
                                             }
-                                        } catch (_: Exception) { }
+                                            return@launch
+                                        }
+                                        try {
+                                            val res = withContext(Dispatchers.IO) {
+                                                LocalChatStore(context, owner).use { it.queueOutgoing(peerId, text) }
+                                                ChatTransport.sync(context, owner, peerId, tk, activePeerId = null)
+                                            }
+                                            val msg = if (res.sent > 0) "Geteilt (${res.sent})" else "Nicht gesendet (0)"
+                                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        } catch (e: Exception) {
+                                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                android.widget.Toast.makeText(context, "Teilen fehlgeschlagen: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        }
                                     }
                                 }
                             )
@@ -811,7 +823,7 @@ fun formatViews(count: Long): String = when {
 }
 
 
-private fun feedToken(context: android.content.Context): String {
+internal fun feedToken(context: android.content.Context): String {
     val p = context.getSharedPreferences("tobigoatai", android.content.Context.MODE_PRIVATE)
     for (k in listOf("authToken", "token", "jwt", "sessionToken")) {
         val v = p.getString(k, null)

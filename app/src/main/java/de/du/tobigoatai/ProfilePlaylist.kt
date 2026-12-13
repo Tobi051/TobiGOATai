@@ -54,6 +54,7 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
     val list = ProfilePlaylistState.items ?: return
     val music by musicViewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     var meta by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
     LaunchedEffect(list) {
@@ -190,18 +191,47 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
                         )
                     }
 
-                    val liked = LikedVideosStore.isLiked(item.videoId)
-                    IconButton(
-                        onClick = { LikedVideosStore.toggle(item) },
+                    var showShareSheet by remember { mutableStateOf(false) }
+                    var showPlaylistSheet by remember { mutableStateOf(false) }
+
+                    VideoActionRail(
+                        liked = LikedVideosStore.isLiked(item.videoId),
+                        onLikeClick = { likeWithPop() },
+                        onShareClick = { showShareSheet = true },
+                        onAddToPlaylistClick = { showPlaylistSheet = true },
+                        onMoreClick = { },
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 16.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = "Like",
-                            tint = if (liked) Color.Red else themeColor("feed_text"),
-                            modifier = Modifier.size(32.dp)
+                            .padding(end = 12.dp)
+                    )
+
+                    if (showShareSheet) {
+                        ShareVideoSheet(
+                            video = item,
+                            token = feedToken(ctx),
+                            onDismiss = { showShareSheet = false },
+                            onSend = { peerId, text ->
+                                scope.launch {
+                                    try {
+                                        val tk = feedToken(ctx)
+                                        val owner = ownerIdFromJwt(tk)
+                                        if (tk.isNotBlank() && owner.isNotBlank()) {
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                LocalChatStore(ctx, owner).use { it.queueOutgoing(peerId, text) }
+                                                ChatTransport.sync(ctx, owner, peerId, tk, activePeerId = null)
+                                            }
+                                        }
+                                    } catch (_: Exception) { }
+                                }
+                            }
+                        )
+                    }
+
+                    if (showPlaylistSheet) {
+                        VideoPlaylistSheet(
+                            videoId = item.videoId,
+                            onDismiss = { showPlaylistSheet = false },
+                            onSaved = { showPlaylistSheet = false }
                         )
                     }
 
