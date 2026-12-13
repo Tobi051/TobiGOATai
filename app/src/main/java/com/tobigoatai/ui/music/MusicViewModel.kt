@@ -377,7 +377,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val q = _uiState.value.query.trim()
         val previousYouTubeResults = _uiState.value.results.filter { it.source == "YouTube" }
         var youtubeError: String? = null
-        if (q.isEmpty()) return
+        if (q.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                results = emptyList(),
+                isSearching = false,
+                error = null
+            )
+            return
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
             val audiusSongs = try {
@@ -394,16 +401,29 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 emptyList()
             } else {
                 try {
-                    fetchYouTube(q)
+                    val yt = fetchYouTube(q)
+                    if (yt.isEmpty()) {
+                        youtubeError = "YouTube liefert gerade keine Videos. Bereits geladene Videos bleiben erhalten."
+                        previousYouTubeResults
+                    } else yt
                 } catch (e: Exception) {
                     youtubeError = "YouTube-Suche vorübergehend nicht verfügbar. Bereits geladene Videos bleiben erhalten."
                     previousYouTubeResults
                 }
             }
-            val combined = audiusSongs + jamendoSongs + youTubeSongs
+            val dailymotionSongs = if (_uiState.value.musicOnly) {
+                emptyList()
+            } else {
+                try {
+                    fetchDailymotion(q)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+            val combined = audiusSongs + jamendoSongs + youTubeSongs + dailymotionSongs
             val filtered = when {
-                _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" }
-                _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" }
+                _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" || it.source == "Dailymotion" }
+                _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" && it.source != "Dailymotion" }
                 else -> combined
             }
             val finalSongs = if (_uiState.value.onlyDownloadable) {
@@ -418,6 +438,52 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
+    private suspend fun resolveDailymotionStream(videoId: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://www.dailymotion.com/player/metadata/video/$videoId"
+            val conn = URL(url).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 12000; conn.readTimeout = 12000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.connect()
+            if (conn.responseCode != 200) return@withContext null
+            val json = conn.inputStream.bufferedReader().readText()
+            val root = com.google.gson.JsonParser.parseString(json).asJsonObject
+            val auto = root.getAsJsonObject("qualities")?.getAsJsonArray("auto") ?: return@withContext null
+            auto.firstOrNull()?.asJsonObject?.get("url")?.asString
+        } catch (e: Exception) { null }
+    }
+
+    private suspend fun fetchDailymotion(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
+        val encoded = URLEncoder.encode(q, "UTF-8").replace("+", "%20")
+        try {
+            val url = "https://api.dailymotion.com/videos?search=$encoded&fields=id,title,thumbnail_360_url,duration&limit=20"
+            val conn = URL(url).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 15000; conn.readTimeout = 15000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.connect()
+            val dmCode = conn.responseCode
+            android.util.Log.d("Dailymotion", "HTTP $dmCode")
+            if (dmCode != 200) return@withContext emptyList()
+            val json = conn.inputStream.bufferedReader().readText()
+            val root = gson.fromJson(json, com.google.gson.JsonObject::class.java) ?: return@withContext emptyList()
+            val arr = root.getAsJsonArray("list") ?: return@withContext emptyList()
+            android.util.Log.d("Dailymotion", "items=${arr.size()}")
+            arr.mapNotNull { el ->
+                val o = el.asJsonObject
+                val vid = o.get("id")?.asString ?: return@mapNotNull null
+                SearchResult(
+                    id = "dailymotion_$vid",
+                    title = o.get("title")?.asString ?: "Unbekannter Titel",
+                    artist = "Dailymotion",
+                    thumbnail = o.get("thumbnail_360_url")?.takeIf { !it.isJsonNull }?.asString,
+                    audioUrl = null,
+                    source = "Dailymotion",
+                    youtubeVideoId = null
+                )
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
     private suspend fun fetchYouTube(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
         val encoded = URLEncoder.encode(q, "UTF-8")
         // 1) Offizielle API versuchen
@@ -546,6 +612,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         )
         if (_uiState.value.query.isNotBlank()) search()
     }
+    fun setAllFilter() {
+        _uiState.value = _uiState.value.copy(videoOnly = false, musicOnly = false, onlyDownloadable = false)
+        if (_uiState.value.query.isNotBlank()) search()
+    }
     fun toggleOnlyDownloadable() {
         _uiState.value = _uiState.value.copy(
             onlyDownloadable = !_uiState.value.onlyDownloadable
@@ -557,6 +627,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun play(song: SearchResult) {
         if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
+            return
+        }
+        if (song.source == "Dailymotion") {
+            exoPlayer.pause()
+            _uiState.value = _uiState.value.copy(isPlaying = false, currentPlayingId = song.id)
+            viewModelScope.launch {
+                val direct = song.audioUrl ?: resolveDailymotionStream(song.id.removePrefix("dailymotion_"))
+                if (direct.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(error = "Dailymotion-Video konnte nicht geladen werden.")
+                } else {
+                    startPlayback(song.copy(audioUrl = direct))
+                }
+            }
             return
         }
         val results = _uiState.value.results
