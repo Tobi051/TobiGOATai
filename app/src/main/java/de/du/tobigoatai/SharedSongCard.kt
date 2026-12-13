@@ -32,8 +32,8 @@ private data class SharedSong(val title: String, val artist: String, val id: Str
 private fun parseSharedSong(text: String): SharedSong? {
     val first = text.lineSequence().firstOrNull()?.trim() ?: return null
     val prefix = "Schau dir diesen Song an:"
-    if (!first.startsWith(prefix, ignoreCase = true)) return null
-    val body = first.removePrefix(prefix).trim()
+    if (!first.startsWith(prefix, ignoreCase = true) && !text.contains("#song:")) return null
+    val body = if (first.startsWith(prefix, ignoreCase = true)) first.removePrefix(prefix).trim() else first
     val sep = body.indexOf('–').let { if (it > 0) it else body.indexOf(" - ") }
     val title = if (sep > 0) body.substring(0, sep).trim() else body
     val artist = if (sep > 0) body.substring(sep + (if (body[sep] == '–') 1 else 3)).trim() else ""
