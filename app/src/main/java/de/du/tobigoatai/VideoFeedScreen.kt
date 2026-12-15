@@ -641,6 +641,10 @@ if (items.isEmpty() && !isLoading) {
                     ) {
                         val playerWebView = remember { mutableStateOf<WebView?>(null) }
                         var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
+                        var fetchedDate by remember(item.videoId) { mutableStateOf("") }
+                        LaunchedEffect(item.videoId) {
+                            if (item.releaseDate.isBlank()) fetchedDate = VideoDateResolver.get(item.videoId)
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -720,6 +724,25 @@ update = { webView ->
                                         }
                                 )
                             }
+                        }
+
+                        // Schwarze Balken über den YouTube-Leisten (oben/unten neben dem 16:9-Video)
+                        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val barHeight = ((maxHeight - maxWidth * 9f / 16f) / 2f).coerceAtLeast(0.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeight)
+                                    .align(Alignment.TopCenter)
+                                    .background(Color.Black)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeight)
+                                    .align(Alignment.BottomCenter)
+                                    .background(Color.Black)
+                            )
                         }
 
                         // Doppeltipp aufs Video = liken mit Herz-Pop (obere 75%, YouTube-Steuerung unten bleibt frei)
@@ -844,7 +867,7 @@ update = { webView ->
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = item.releaseDate,
+                                text = item.releaseDate.ifBlank { fetchedDate },
                                 color = themeColor("feed_text").copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
