@@ -1013,18 +1013,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             ?: if (song.source == "YouTube") song.id.removePrefix("youtube_") else null
         if (ytId != null) {
             viewModelScope.launch {
-                val stream = de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
-                val audio = stream?.audioUrl
-                if (audio.isNullOrBlank()) {
-                    if (index + 1 < state.queue.size) {
-                        playFromQueue(index + 1)
+                try {
+                    val stream = de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
+                    val audio = stream?.audioUrl
+                    if (audio.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(error = "Video-Ton konnte nicht geladen werden.")
                     } else {
-                        exoPlayer.pause()
-                        _uiState.value = _uiState.value.copy(isPlaying = false)
-                            .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+                        startPlayback(song.copy(audioUrl = audio))
                     }
-                } else {
-                    startPlayback(song.copy(audioUrl = audio))
+                } catch (e: Throwable) {
+                    _uiState.value = _uiState.value.copy(error = "Video-Audio-Fehler: ${e.message}")
                 }
             }
             return
