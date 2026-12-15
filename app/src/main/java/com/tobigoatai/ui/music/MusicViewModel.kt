@@ -46,6 +46,7 @@ data class MusicUiState(
     val results: List<SearchResult> = emptyList(),
     val isSearching: Boolean = false,
     val currentPlayingId: String? = null,
+    val recentArtists: List<String> = emptyList(),
     val isPlaying: Boolean = false,
     val error: String? = null,
     val likedSongs: List<SavedSong> = emptyList(),
@@ -450,16 +451,32 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         out.distinctBy { it.id }.take(30)
     }
 
-    fun loadRecommendations() {
-        if (_uiState.value.isLoadingRecommendations) return
-        viewModelScope.launch {
+    fun loadRecommendations(force: Boolean = false) {
+        val signature = (
+            _uiState.value.likedSongs.map { it.id }.sorted() +
+            _uiState.value.recentArtists
+        ).joinToString("|")
+        if (!force && signature == lastRecSignature && _uiState.value.recommendations.isNotEmpty()) return
+        lastRecSignature = signature
+        recJob?.cancel()
+        recJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingRecommendations = true)
-            var list = try { fetchYouTubeMusicHome() } catch (e: Exception) { emptyList() }
-            if (list.isEmpty()) {
-                list = try { fetchRecommendationsFromSeeds() } catch (e: Exception) { emptyList() }
+            val seeds = (_uiState.value.recentArtists + _uiState.value.likedSongs.map { it.artist })
+                .filter { it.isNotBlank() && it != "YouTube Music" }
+                .distinct()
+                .take(4)
+            val seeded = mutableListOf<SearchResult>()
+            for (seed in seeds) {
+                seeded += try { fetchYouTubeMusic(seed) } catch (e: Exception) { emptyList() }
             }
+            val home = try { fetchYouTubeMusicHome() } catch (e: Exception) { emptyList() }
+            val likedIds = _uiState.value.likedSongs.map { it.id }.toSet()
+            val merged = (seeded.shuffled().take(20) + home)
+                .distinctBy { it.id }
+                .filter { it.id !in likedIds }
+                .take(30)
             _uiState.value = _uiState.value.copy(
-                recommendations = list,
+                recommendations = merged,
                 isLoadingRecommendations = false
             )
         }
@@ -823,7 +840,28 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             search()
         }
     }
+    private var lastRecSignature: String? = null
+    private var recJob: kotlinx.coroutines.Job? = null
+
+    fun notePlayed(song: SearchResult) {
+        val artist = song.artist.trim()
+        if (artist.isBlank() || artist == "YouTube Music") return
+        val updated = (listOf(artist) + _uiState.value.recentArtists)
+            .distinct()
+            .take(10)
+        _uiState.value = _uiState.value.copy(recentArtists = updated)
+        loadRecommendations()
+    }
+
+    fun scheduleRecommendationRefresh() {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            loadRecommendations(force = true)
+        }
+    }
+
     fun play(song: SearchResult) {
+        notePlayed(song)
         if (song.source == "YouTube" || song.source == "YouTube Music") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
             return
@@ -1076,6 +1114,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun toggleLike(song: SearchResult) {
         val saved = savedSong(song)
+        scheduleRecommendationRefresh()
         changeAccountMusic { token ->
             val serverLikes = MusicSyncApi.getLikedSongs(token)
             if (serverLikes.any { it.id == song.id }) {

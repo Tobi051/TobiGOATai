@@ -107,12 +107,24 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showMusicSearch by remember { mutableStateOf(false) }
     var feedMode by remember { mutableStateOf("foryou") }
+    val musicState by musicViewModel.uiState.collectAsState()
+    LaunchedEffect(Unit) { musicViewModel.loadRecommendations() }
+    LaunchedEffect(feedMode, musicState.recommendations, musicState.likedSongs.size, musicState.recentArtists.size) {
+        musicViewModel.loadRecommendations()
+        if (feedMode == "foryou" && musicState.recommendations.isNotEmpty()) {
+            musicState.recommendations.asReversed().forEach { song ->
+                val vid = song.youtubeVideoId ?: return@forEach
+                if (items.none { it.videoId == vid }) {
+                    items.add(0, VideoItem(vid, song.artist, "", ""))
+                }
+            }
+        }
+    }
     var likeQueryIndex by remember { mutableStateOf(0) }
     var randomQueryIndex by remember { mutableStateOf(0) }
     var chartRegionIndex by remember { mutableStateOf(0) }
     var lastQueryWasLike by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val musicState by musicViewModel.uiState.collectAsState()
     val likedVersion by LikedVideosStore.likedVideosVersion
     val pagerState = rememberPagerState(pageCount = { items.size })
 
@@ -488,7 +500,6 @@ fetchJson("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&
         loadMore()
     }
 
-
     LaunchedEffect(pagerState) {
         snapshotFlow { Triple(pagerState.currentPage, items.size, isLoading) }.collect { (page, count, loading) ->
             items.getOrNull(page)?.let { current ->
@@ -702,7 +713,6 @@ update = { webView ->
                                 }
                         )
 
-
                         // Herz-Pop in der Mitte
                         if (showHeart) {
                             Icon(
@@ -823,7 +833,6 @@ fun formatViews(count: Long): String = when {
     count >= 1_000 -> "${count / 1_000} Tsd. Aufrufe"
     else -> "$count Aufrufe"
 }
-
 
 internal fun feedToken(context: android.content.Context): String {
     val p = context.getSharedPreferences("tobigoatai", android.content.Context.MODE_PRIVATE)
