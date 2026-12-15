@@ -729,7 +729,7 @@ update = { webView ->
 
                         // Schwarze Balken über den YouTube-Leisten (oben/unten neben dem 16:9-Video)
                         androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val barHeight = ((maxHeight - maxWidth * 9f / 16f) / 2f).coerceAtLeast(0.dp)
+                            val barHeight = (((maxHeight - maxWidth * 9f / 16f) / 2f) * 0.55f).coerceAtLeast(0.dp)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
