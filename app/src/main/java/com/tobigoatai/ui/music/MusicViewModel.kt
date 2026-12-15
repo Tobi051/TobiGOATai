@@ -939,7 +939,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playDownloaded(song: SavedSong) {
         playSaved(song)
     }
-    private fun startPlayback(song: SearchResult) {
+    private fun startPlayback(song: SearchResult, headers: Map<String, String> = emptyMap()) {
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
@@ -953,7 +953,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         try {
-            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(audioUri)))
+            val item = MediaItem.fromUri(Uri.parse(audioUri))
+            if (headers.isNotEmpty()) {
+                val dsFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setDefaultRequestProperties(headers)
+                    .setAllowCrossProtocolRedirects(true)
+                val source = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dsFactory)
+                    .createMediaSource(item)
+                exoPlayer.setMediaSource(source)
+            } else {
+                exoPlayer.setMediaItem(item)
+            }
             exoPlayer.prepare()
             exoPlayer.play()
             _uiState.value = _uiState.value.copy(isPlaying = true).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(true) }
@@ -1005,18 +1015,37 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             (url.contains("youtube.com") || url.contains("youtu.be"))
         val hasAudio = localFile.exists() ||
             (!url.isNullOrBlank() && !isYoutubePage)
-        if (!hasAudio) {
-            // Kein abspielbares Audio (z. B. reines YouTube-Video): ueberspringen
-            if (index + 1 < state.queue.size) {
-                playFromQueue(index + 1)
-            } else {
-                exoPlayer.pause()
-                _uiState.value = _uiState.value.copy(isPlaying = false)
-                    .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+        if (hasAudio) {
+            startPlayback(song)
+            return
+        }
+        val ytId = song.youtubeVideoId?.takeIf { it.isNotBlank() }
+            ?: if (song.source == "YouTube") song.id.removePrefix("youtube_") else null
+        if (ytId != null) {
+            viewModelScope.launch {
+                val stream = de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
+                val audio = stream?.audioUrl
+                if (audio.isNullOrBlank()) {
+                    if (index + 1 < state.queue.size) {
+                        playFromQueue(index + 1)
+                    } else {
+                        exoPlayer.pause()
+                        _uiState.value = _uiState.value.copy(isPlaying = false)
+                            .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+                    }
+                } else {
+                    startPlayback(song.copy(audioUrl = audio), stream.headers ?: emptyMap())
+                }
             }
             return
         }
-        startPlayback(song)
+        if (index + 1 < state.queue.size) {
+            playFromQueue(index + 1)
+        } else {
+            exoPlayer.pause()
+            _uiState.value = _uiState.value.copy(isPlaying = false)
+                .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+        }
     }
     fun playNext() {
         val state = _uiState.value
