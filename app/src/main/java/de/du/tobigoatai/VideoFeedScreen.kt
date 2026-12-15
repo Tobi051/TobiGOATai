@@ -690,7 +690,7 @@ if (items.isEmpty() && !isLoading) {
                                         }
                                     },
 update = { webView ->
-    val command = if (musicState.isPlaying) "pauseVideo" else "playVideo"
+    val command = if (isVideoPlaying) "playVideo" else "pauseVideo"
     webView.evaluateJavascript(
         """document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"$command",args:[]}), "https://www.youtube-nocookie.com");""",
         null
