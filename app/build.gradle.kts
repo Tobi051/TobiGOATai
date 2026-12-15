@@ -13,8 +13,8 @@ android {
         applicationId = "de.du.tobigoatai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "1.52"
+        versionCode = 54
+        versionName = "1.53"
     }
 
     buildTypes {
@@ -47,10 +47,10 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.crypto.tink:tink-android:1.24.0")
-implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.12")
-implementation("io.ktor:ktor-client-content-negotiation:2.3.12")
-implementation("io.ktor:ktor-client-okhttp:2.3.12")
-implementation("io.ktor:ktor-client-core:2.3.12")
+implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
+implementation("io.ktor:ktor-client-content-negotiation:3.6.0")
+implementation("io.ktor:ktor-client-okhttp:3.6.0")
+implementation("io.ktor:ktor-client-core:3.6.0")
 implementation("com.google.code.gson:gson:2.10.1")
 implementation("io.coil-kt:coil-compose:2.6.0")
 implementation("androidx.media3:media3-ui:1.5.1")
