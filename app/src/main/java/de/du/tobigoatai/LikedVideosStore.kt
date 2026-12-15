@@ -161,6 +161,19 @@ object LikedVideosStore {
         }
     }
 
+    fun allLikedVideos(): List<VideoItem> {
+        return likedIds.value.mapNotNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size < 4) return@mapNotNull null
+            VideoItem(
+                videoId = parts[0],
+                artist = parts[1],
+                releaseDate = parts[3],
+                views = parts[2]
+            )
+        }
+    }
+
     fun recentLikedVideos(maxAgeDays: Long = 7): List<VideoItem> {
         val cutoff = System.currentTimeMillis() - maxAgeDays * 24 * 60 * 60 * 1000
         return likedIds.value.mapNotNull { entry ->

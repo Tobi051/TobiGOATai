@@ -535,17 +535,8 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                     }
                 }
                 2 -> {
-                    var videoMode by remember { mutableStateOf(false) }
                     Column(Modifier.fillMaxSize()) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text("Songs",
-                                modifier = Modifier.clickable { videoMode = false }.padding(end = 16.dp),
-                                color = if (!videoMode) Color(0xFFF4F4F8) else Color(0xFF9A9AA8))
-                            Text("Videos",
-                                modifier = Modifier.clickable { videoMode = true },
-                                color = if (videoMode) Color(0xFFF4F4F8) else Color(0xFF9A9AA8))
-                        }
-                        if (videoMode) {
+                        if (false) {
                             var openVideoPlaylist by remember { mutableStateOf<String?>(null) }
                             val vEntries = VideoPlaylistStore.playlists.entries.toList()
                             LazyVerticalGrid(

@@ -1,5 +1,7 @@
 package de.du.tobigoatai
 
+import com.tobigoatai.ui.music.SavedSong
+import com.tobigoatai.ui.music.SearchResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,9 +15,12 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoPlaylistSheet(
-    videoId: String,
+    song: SearchResult,
+    playlists: Map<String, List<SavedSong>>,
     onDismiss: () -> Unit,
-    onSaved: (String) -> Unit
+    onSaved: (String) -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onAddToPlaylist: (String) -> Unit
 ) {
     val sheet = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
@@ -39,7 +44,7 @@ fun VideoPlaylistSheet(
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it; error = null },
-                    label = { Text("Name der Video-Playlist") },
+                    label = { Text("Name der Playlist") },
                     singleLine = true,
                     isError = error != null,
                     modifier = Modifier.fillMaxWidth()
@@ -60,27 +65,21 @@ fun VideoPlaylistSheet(
                         if (trimmed.isBlank()) {
                             error = "Bitte einen Namen eingeben."
                         } else {
-                            val ok = runCatching {
-                                VideoPlaylistStore.createWithVideo(
-                                    trimmed,
-                                    VideoPlaylistEntry(videoId, "")
-                                )
-                            }.getOrDefault(false)
-                            if (ok) close(trimmed) else error = "Playlist konnte nicht erstellt werden."
+                            onCreatePlaylist(trimmed)
+                            close(trimmed)
                         }
                     }) { Text("Erstellen") }
                 }
             } else {
                 TextButton(onClick = { creating = true; error = null }) { Text("+ Neue Playlist") }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                    items(VideoPlaylistStore.playlists.keys.toList()) { name ->
+                    items(playlists.keys.toList()) { name ->
                         ListItem(
                             headlineContent = { Text(name) },
-                            supportingContent = { Text("${VideoPlaylistStore.playlists[name]?.size ?: 0} Videos") },
+                            supportingContent = { Text("${playlists[name]?.size ?: 0} Songs") },
                             modifier = Modifier.clickable {
-                                if (VideoPlaylistStore.addToPlaylist(name, VideoPlaylistEntry(videoId, ""))) {
-                                    close(name)
-                                }
+                                onAddToPlaylist(name)
+                                close(name)
                             }
                         )
                     }

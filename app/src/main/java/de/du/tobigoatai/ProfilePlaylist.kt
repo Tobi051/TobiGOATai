@@ -1,5 +1,6 @@
 package de.du.tobigoatai
 
+import com.tobigoatai.ui.music.SearchResult
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -138,7 +139,7 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
                                                 <iframe
                                                     width="100%"
                                                     height="100%"
-                                                    src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=1&rel=0&playsinline=1"
+                                                    src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=0&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&showinfo=0&rel=0&playsinline=1"
                                                     title="YouTube video player"
                                                     referrerpolicy="strict-origin-when-cross-origin"
                                                     frameborder="0"
@@ -165,6 +166,23 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
                                 webView.loadUrl("about:blank")
                             }
                         )
+                        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val barHeight = (((maxHeight - maxWidth * 9f / 16f) / 2f) * 0.55f).coerceAtLeast(0.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeight)
+                                    .align(androidx.compose.ui.Alignment.TopCenter)
+                                    .background(androidx.compose.ui.graphics.Color.Black)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeight)
+                                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .background(androidx.compose.ui.graphics.Color.Black)
+                            )
+                        }
                     }
 
                     Box(
@@ -236,9 +254,37 @@ fun ProfilePlaylistOverlay(musicViewModel: MusicViewModel) {
 
                     if (showPlaylistSheet) {
                         VideoPlaylistSheet(
-                            videoId = item.videoId,
+                            song = SearchResult(
+                                id = item.videoId,
+                                title = item.title.ifBlank { item.artist },
+                                artist = item.artist,
+                                thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                source = "YouTube",
+                                youtubeVideoId = item.videoId
+                            ),
+                            playlists = music.playlists,
                             onDismiss = { showPlaylistSheet = false },
-                            onSaved = { showPlaylistSheet = false }
+                            onSaved = { showPlaylistSheet = false },
+                            onCreatePlaylist = { name ->
+                                musicViewModel.createPlaylistWithSong(name, SearchResult(
+                                    id = item.videoId,
+                                    title = item.title.ifBlank { item.artist },
+                                    artist = item.artist,
+                                    thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                    source = "YouTube",
+                                    youtubeVideoId = item.videoId
+                                ))
+                            },
+                            onAddToPlaylist = { name ->
+                                musicViewModel.addToPlaylist(name, SearchResult(
+                                    id = item.videoId,
+                                    title = item.title.ifBlank { item.artist },
+                                    artist = item.artist,
+                                    thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                    source = "YouTube",
+                                    youtubeVideoId = item.videoId
+                                ))
+                            }
                         )
                     }
 

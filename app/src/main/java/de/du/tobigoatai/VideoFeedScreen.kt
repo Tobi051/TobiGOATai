@@ -67,6 +67,7 @@ import kotlinx.coroutines.withContext
 import com.tobigoatai.ui.music.MusicScreen
 import androidx.compose.runtime.collectAsState
 import com.tobigoatai.ui.music.MusicViewModel
+import com.tobigoatai.ui.music.SearchResult
 import com.tobigoatai.ui.music.YouTubePlayerBridge
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -111,6 +112,23 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     var feedMode by remember { mutableStateOf("foryou") }
     val musicState by musicViewModel.uiState.collectAsState()
     LaunchedEffect(Unit) { musicViewModel.loadRecommendations() }
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("videoLikesMigratedV1", false)) {
+            LikedVideosStore.allLikedVideos().forEach { item ->
+                musicViewModel.toggleLike(
+                    SearchResult(
+                        id = item.videoId,
+                        title = item.title.ifBlank { item.artist },
+                        artist = item.artist,
+                        thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                        source = "YouTube",
+                        youtubeVideoId = item.videoId
+                    )
+                )
+            }
+            prefs.edit().putBoolean("videoLikesMigratedV1", true).apply()
+        }
+    }
     var likeQueryIndex by remember { mutableStateOf(0) }
     var randomQueryIndex by remember { mutableStateOf(0) }
     var chartRegionIndex by remember { mutableStateOf(0) }
@@ -620,8 +638,17 @@ if (items.isEmpty() && !isLoading) {
                     var showHeart by remember { mutableStateOf(false) }
 
                     fun likeWithPop() {
-                        val wasLiked = LikedVideosStore.isLiked(item.videoId)
-                        LikedVideosStore.toggle(item)
+                        val wasLiked = musicState.likedSongs.any { it.youtubeVideoId == item.videoId || it.id == item.videoId }
+                        musicViewModel.toggleLike(
+                            SearchResult(
+                                id = item.videoId,
+                                title = item.title.ifBlank { item.artist },
+                                artist = item.artist,
+                                thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                source = "YouTube",
+                                youtubeVideoId = item.videoId
+                            )
+                        )
                         if (!wasLiked) {
                             showHeart = true
                             scope.launch {
@@ -839,9 +866,37 @@ update = { webView ->
 
                         if (showPlaylistSheet) {
                             VideoPlaylistSheet(
-                                videoId = item.videoId,
+                                song = SearchResult(
+                                    id = item.videoId,
+                                    title = item.title.ifBlank { item.artist },
+                                    artist = item.artist,
+                                    thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                    source = "YouTube",
+                                    youtubeVideoId = item.videoId
+                                ),
+                                playlists = musicState.playlists,
                                 onDismiss = { showPlaylistSheet = false },
-                                onSaved = { showPlaylistSheet = false }
+                                onSaved = { showPlaylistSheet = false },
+                                onCreatePlaylist = { name ->
+                                    musicViewModel.createPlaylistWithSong(name, SearchResult(
+                                        id = item.videoId,
+                                        title = item.title.ifBlank { item.artist },
+                                        artist = item.artist,
+                                        thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                        source = "YouTube",
+                                        youtubeVideoId = item.videoId
+                                    ))
+                                },
+                                onAddToPlaylist = { name ->
+                                    musicViewModel.addToPlaylist(name, SearchResult(
+                                        id = item.videoId,
+                                        title = item.title.ifBlank { item.artist },
+                                        artist = item.artist,
+                                        thumbnail = "https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg",
+                                        source = "YouTube",
+                                        youtubeVideoId = item.videoId
+                                    ))
+                                }
                             )
                         }
 

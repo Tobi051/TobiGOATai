@@ -1124,6 +1124,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+    fun createPlaylistWithSong(name: String, song: SearchResult) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        val saved = savedSong(song)
+        changeAccountMusic { token ->
+            MusicSyncApi.createPlaylist(token, trimmed)
+            MusicSyncApi.addToPlaylist(token, trimmed, saved)
+        }
+    }
     fun createPlaylist(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
