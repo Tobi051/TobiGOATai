@@ -111,17 +111,6 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     var feedMode by remember { mutableStateOf("foryou") }
     val musicState by musicViewModel.uiState.collectAsState()
     LaunchedEffect(Unit) { musicViewModel.loadRecommendations() }
-    LaunchedEffect(feedMode, musicState.recommendations, musicState.likedSongs.size, musicState.recentArtists.size) {
-        musicViewModel.loadRecommendations()
-        if (feedMode == "foryou" && musicState.recommendations.isNotEmpty()) {
-            musicState.recommendations.asReversed().forEach { song ->
-                val vid = song.youtubeVideoId ?: return@forEach
-                if (items.none { it.videoId == vid }) {
-                    items.add(0, VideoItem(vid, song.artist, "", "", song.title))
-                }
-            }
-        }
-    }
     var likeQueryIndex by remember { mutableStateOf(0) }
     var randomQueryIndex by remember { mutableStateOf(0) }
     var chartRegionIndex by remember { mutableStateOf(0) }
@@ -129,6 +118,18 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     val scope = rememberCoroutineScope()
     val likedVersion by LikedVideosStore.likedVideosVersion
     val pagerState = rememberPagerState(pageCount = { items.size })
+    LaunchedEffect(feedMode, musicState.recommendations, musicState.likedSongs.size, musicState.recentArtists.size) {
+        musicViewModel.loadRecommendations()
+        if (feedMode == "foryou" && musicState.recommendations.isNotEmpty()) {
+            val insertAt = if (items.isEmpty()) 0 else (pagerState.currentPage + 1).coerceAtMost(items.size)
+            musicState.recommendations.asReversed().forEach { song ->
+                val vid = song.youtubeVideoId ?: return@forEach
+                if (items.none { it.videoId == vid }) {
+                    items.add(insertAt, VideoItem(vid, song.artist, "", "", song.title))
+                }
+            }
+        }
+    }
 
     fun buildUrl(token: String?): String {
         return if (!useSearch) {
