@@ -939,7 +939,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playDownloaded(song: SavedSong) {
         playSaved(song)
     }
-    private fun startPlayback(song: SearchResult, headers: Map<String, String> = emptyMap()) {
+    private fun startPlayback(song: SearchResult) {
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
@@ -953,17 +953,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         try {
-            val item = MediaItem.fromUri(Uri.parse(audioUri))
-            if (headers.isNotEmpty()) {
-                val dsFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                    .setDefaultRequestProperties(headers)
-                    .setAllowCrossProtocolRedirects(true)
-                val source = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dsFactory)
-                    .createMediaSource(item)
-                exoPlayer.setMediaSource(source)
-            } else {
-                exoPlayer.setMediaItem(item)
-            }
+            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(audioUri)))
             exoPlayer.prepare()
             exoPlayer.play()
             _uiState.value = _uiState.value.copy(isPlaying = true).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(true) }
@@ -1034,7 +1024,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                             .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
                     }
                 } else {
-                    startPlayback(song.copy(audioUrl = audio), stream.headers ?: emptyMap())
+                    startPlayback(song.copy(audioUrl = audio))
                 }
             }
             return
