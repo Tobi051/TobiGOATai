@@ -81,7 +81,8 @@ data class VideoItem(
     val videoId: String,
     val artist: String,
     val releaseDate: String,
-    val views: String
+    val views: String,
+    val title: String = ""
 )
 
 @Composable
@@ -116,7 +117,7 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
             musicState.recommendations.asReversed().forEach { song ->
                 val vid = song.youtubeVideoId ?: return@forEach
                 if (items.none { it.videoId == vid }) {
-                    items.add(0, VideoItem(vid, song.artist, "", ""))
+                    items.add(0, VideoItem(vid, song.artist, "", "", song.title))
                 }
             }
         }
@@ -232,7 +233,7 @@ conn.readTimeout = 15000
             val viewCount = stats?.optLong("viewCount", 0) ?: 0
             if (viewCount < 10000) continue
             val views = formatViews(stats?.optLong("viewCount", 0) ?: 0)
-            items.add(VideoItem(id, artist, date, views))
+            items.add(VideoItem(id, artist, date, views, snip.optString("title", "")))
             added++
         }
         return added
@@ -835,7 +836,7 @@ update = { webView ->
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
-                                text = item.views,
+                                text = item.title,
                                 color = themeColor("feed_text").copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
