@@ -13,8 +13,8 @@ android {
         applicationId = "de.du.tobigoatai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "1.49"
+        versionCode = 51
+        versionName = "1.50"
     }
 
     buildTypes {
@@ -53,8 +53,8 @@ implementation("io.ktor:ktor-client-okhttp:2.3.12")
 implementation("io.ktor:ktor-client-core:2.3.12")
 implementation("com.google.code.gson:gson:2.10.1")
 implementation("io.coil-kt:coil-compose:2.6.0")
-implementation("androidx.media3:media3-ui:1.4.1")
-implementation("androidx.media3:media3-exoplayer:1.4.1")
+implementation("androidx.media3:media3-ui:1.5.1")
+implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")

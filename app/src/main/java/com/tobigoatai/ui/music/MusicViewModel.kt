@@ -939,7 +939,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playDownloaded(song: SavedSong) {
         playSaved(song)
     }
-    private fun startPlayback(song: SearchResult) {
+    private fun startPlayback(song: SearchResult, headers: Map<String, String> = emptyMap()) {
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
@@ -953,7 +953,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         try {
-            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(audioUri)))
+            val item = MediaItem.fromUri(Uri.parse(audioUri))
+            if (headers.isNotEmpty()) {
+                try {
+                    val dsFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                        .setDefaultRequestProperties(headers)
+                        .setAllowCrossProtocolRedirects(true)
+                    val source = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dsFactory)
+                        .createMediaSource(item)
+                    exoPlayer.setMediaSource(source)
+                } catch (t: Throwable) {
+                    exoPlayer.setMediaItem(item)
+                }
+            } else {
+                exoPlayer.setMediaItem(item)
+            }
             exoPlayer.prepare()
             exoPlayer.play()
             _uiState.value = _uiState.value.copy(isPlaying = true).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(true) }
@@ -1021,7 +1035,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         val info = if (stream == null) "kein Stream" else "audio leer, video=${stream.videoUrl != null}"
                         _uiState.value = _uiState.value.copy(error = "Video-Ton fehlt: $info")
                     } else {
-                        startPlayback(song.copy(audioUrl = audio))
+                        startPlayback(song.copy(audioUrl = audio), stream.headers ?: emptyMap())
                     }
                 } catch (e: Throwable) {
                     _uiState.value = _uiState.value.copy(error = "Video-Audio-Fehler: ${e.message}")
