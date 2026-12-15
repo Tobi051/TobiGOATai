@@ -60,6 +60,7 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
     val kb = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
+    LaunchedEffect(Unit) { viewModel.loadRecommendations() }
     Column(Modifier.fillMaxSize().background(Paper)) {
         LazyColumn(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 120.dp),
@@ -73,7 +74,25 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                 state.isSearching && state.results.isEmpty() -> items(6) { SkeletonRow() }
                 state.error != null -> item { MessageCard("Suche fehlgeschlagen", state.error, "Erneut", { viewModel.search() }) }
                 state.results.isEmpty() && state.query.isNotBlank() -> item { MessageCard("Nichts gefunden", "Versuch es mit einem anderen Begriff.", null, null) }
-                state.results.isEmpty() && !state.hideSuggestions -> item { QuickSearches(viewModel) }
+                state.results.isEmpty() && !state.hideSuggestions -> {
+                    item { QuickSearches(viewModel) }
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Für dich", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.weight(1f))
+                            Text("Basierend auf deiner Musik", color = Ash, fontSize = 11.5.sp)
+                        }
+                    }
+                    if (state.isLoadingRecommendations && state.recommendations.isEmpty()) {
+                        items(4) { SkeletonRow() }
+                    } else if (state.recommendations.isEmpty()) {
+                        item { MessageCard("Noch keine Empfehlungen", "Like ein paar Songs oder Videos, dann füllt sich dieser Bereich.", "Neu laden", { viewModel.loadRecommendations() }) }
+                    } else {
+                        items(state.recommendations, key = { "rec_${it.id}" }) { song ->
+                            SongCard(song, state, viewModel)
+                        }
+                    }
+                }
                 state.results.isEmpty() && state.hideSuggestions -> item { }
                 else -> {
                     item {

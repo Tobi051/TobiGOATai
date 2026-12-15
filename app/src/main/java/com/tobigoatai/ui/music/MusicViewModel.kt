@@ -60,7 +60,9 @@ data class MusicUiState(
     val downloadedSongs: List<SavedSong> = emptyList(),
     val onlyDownloadable: Boolean = false,
     val videoOnly: Boolean = false,
-    val musicOnly: Boolean = false
+    val musicOnly: Boolean = false,
+    val recommendations: List<SearchResult> = emptyList(),
+    val isLoadingRecommendations: Boolean = false
 )
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _showSongSearch = MutableStateFlow(false)
@@ -387,6 +389,82 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
     private var searchJob: kotlinx.coroutines.Job? = null
 
+    fun setSearchFilter(filter: String) {
+        _uiState.value = _uiState.value.copy(
+            videoOnly = filter == "videos",
+            musicOnly = filter == "songs",
+            onlyDownloadable = false
+        )
+        search()
+    }
+
+    private fun ytMusicPost(path: String, body: org.json.JSONObject): String? = try {
+        val conn = URL("https://music.youtube.com/youtubei/v1/$path?prettyPrint=false")
+            .openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+        conn.setRequestProperty("Origin", "https://music.youtube.com")
+        conn.setRequestProperty("Referer", "https://music.youtube.com/")
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        if (conn.responseCode != 200) null
+        else conn.inputStream.bufferedReader().use { it.readText() }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun ytMusicContext(): org.json.JSONObject = org.json.JSONObject().put(
+        "client",
+        org.json.JSONObject()
+            .put("clientName", "WEB_REMIX")
+            .put("clientVersion", "1.20241127.01.00")
+            .put("hl", "de")
+            .put("gl", "DE")
+    )
+
+    private suspend fun fetchYouTubeMusicHome(): List<SearchResult> = withContext(Dispatchers.IO) {
+        val text = ytMusicPost(
+            "browse",
+            org.json.JSONObject()
+                .put("context", ytMusicContext())
+                .put("browseId", "FEmusic_home")
+        ) ?: return@withContext emptyList()
+        val items = mutableListOf<org.json.JSONObject>()
+        collectMusicItems(org.json.JSONObject(text), items)
+        items.mapNotNull { parseMusicItem(it) }.distinctBy { it.youtubeVideoId }.take(30)
+    }
+
+    private suspend fun fetchRecommendationsFromSeeds(): List<SearchResult> = withContext(Dispatchers.IO) {
+        val seeds = (_uiState.value.likedSongs.map { it.artist } +
+            _uiState.value.results.take(5).map { it.artist })
+            .filter { it.isNotBlank() && it != "YouTube Music" }
+            .distinct()
+            .take(3)
+        val out = mutableListOf<SearchResult>()
+        for (seed in seeds) {
+            out += try { fetchYouTubeMusic(seed) } catch (e: Exception) { emptyList() }
+        }
+        out.distinctBy { it.id }.take(30)
+    }
+
+    fun loadRecommendations() {
+        if (_uiState.value.isLoadingRecommendations) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingRecommendations = true)
+            var list = try { fetchYouTubeMusicHome() } catch (e: Exception) { emptyList() }
+            if (list.isEmpty()) {
+                list = try { fetchRecommendationsFromSeeds() } catch (e: Exception) { emptyList() }
+            }
+            _uiState.value = _uiState.value.copy(
+                recommendations = list,
+                isLoadingRecommendations = false
+            )
+        }
+    }
+
     fun search() {
         val q = _uiState.value.query.trim()
         val previousYouTubeResults = _uiState.value.results.filter { it.source == "YouTube" }
@@ -435,7 +513,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     emptyList()
                 }
             }
-            val combined = audiusSongs + jamendoSongs + youTubeSongs + dailymotionSongs
+            val ytMusicSongs = try {
+                fetchYouTubeMusic(q)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            val combined = ytMusicSongs + audiusSongs + jamendoSongs + youTubeSongs + dailymotionSongs
             val filtered = when {
                 _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" || it.source == "Dailymotion" }
                 _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" && it.source != "Dailymotion" }
@@ -497,6 +580,107 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         } catch (e: Exception) { emptyList() }
+    }
+
+    private fun firstValue(node: Any?, key: String): Any? {
+        when (node) {
+            is org.json.JSONObject -> {
+                if (node.has(key) && !node.isNull(key)) return node.get(key)
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = firstValue(node.opt(keys.next()), key)
+                    if (found != null) return found
+                }
+            }
+            is org.json.JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val found = firstValue(node.opt(i), key)
+                    if (found != null) return found
+                }
+            }
+        }
+        return null
+    }
+
+    private fun collectMusicItems(node: Any?, out: MutableList<org.json.JSONObject>) {
+        when (node) {
+            is org.json.JSONObject -> {
+                node.optJSONObject("musicResponsiveListItemRenderer")?.let { out.add(it) }
+                val keys = node.keys()
+                while (keys.hasNext()) collectMusicItems(node.opt(keys.next()), out)
+            }
+            is org.json.JSONArray -> {
+                for (i in 0 until node.length()) collectMusicItems(node.opt(i), out)
+            }
+        }
+    }
+
+    private fun parseMusicItem(item: org.json.JSONObject): SearchResult? {
+        val videoId = firstValue(item, "videoId") as? String ?: return null
+        if (videoId.isBlank()) return null
+        fun column(index: Int): String {
+            val runs = item.optJSONArray("flexColumns")
+                ?.optJSONObject(index)
+                ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                ?.optJSONObject("text")
+                ?.optJSONArray("runs") ?: return ""
+            val sb = StringBuilder()
+            for (i in 0 until runs.length()) {
+                sb.append(runs.optJSONObject(i)?.optString("text").orEmpty())
+            }
+            return sb.toString().trim()
+        }
+        val title = column(0)
+        if (title.isBlank()) return null
+        val artist = column(1).split("\u2022").firstOrNull()?.trim().orEmpty()
+        return SearchResult(
+            id = "ytmusic_$videoId",
+            title = title,
+            artist = artist.ifBlank { "YouTube Music" },
+            thumbnail = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+            audioUrl = null,
+            source = "YouTube Music",
+            youtubeVideoId = videoId
+        )
+    }
+
+    private suspend fun fetchYouTubeMusic(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL("https://music.youtube.com/youtubei/v1/search?prettyPrint=false")
+                .openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 15000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.setRequestProperty("Origin", "https://music.youtube.com")
+            conn.setRequestProperty("Referer", "https://music.youtube.com/")
+            val body = org.json.JSONObject()
+                .put(
+                    "context",
+                    org.json.JSONObject().put(
+                        "client",
+                        org.json.JSONObject()
+                            .put("clientName", "WEB_REMIX")
+                            .put("clientVersion", "1.20241127.01.00")
+                            .put("hl", "de")
+                            .put("gl", "DE")
+                    )
+                )
+                .put("query", q)
+                .put("params", "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D")
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (conn.responseCode != 200) return@withContext emptyList()
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val items = mutableListOf<org.json.JSONObject>()
+            collectMusicItems(org.json.JSONObject(text), items)
+            items.mapNotNull { parseMusicItem(it) }
+                .distinctBy { it.youtubeVideoId }
+                .take(30)
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     private suspend fun fetchYouTube(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
@@ -640,7 +824,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun play(song: SearchResult) {
-        if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+        if (song.source == "YouTube" || song.source == "YouTube Music") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
             return
         }

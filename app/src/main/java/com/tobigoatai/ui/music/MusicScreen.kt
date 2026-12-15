@@ -87,15 +87,21 @@ fun SearchTab(state: MusicUiState, viewModel: MusicViewModel) {
         Spacer(Modifier.height(8.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val noneSelected = !state.videoOnly && !state.musicOnly
             FilterChip(
-                selected = state.videoOnly,
-                onClick = viewModel::toggleVideoOnly,
-                label = { Text("Videos") }
+                selected = noneSelected,
+                onClick = { viewModel.setSearchFilter("all") },
+                label = { Text(tr("Alle")) }
             )
             FilterChip(
                 selected = state.musicOnly,
-                onClick = viewModel::toggleMusicOnly,
-                label = { Text(tr("Musik")) }
+                onClick = { viewModel.setSearchFilter("songs") },
+                label = { Text(tr("Songs")) }
+            )
+            FilterChip(
+                selected = state.videoOnly,
+                onClick = { viewModel.setSearchFilter("videos") },
+                label = { Text(tr("Videos")) }
             )
         }
 
