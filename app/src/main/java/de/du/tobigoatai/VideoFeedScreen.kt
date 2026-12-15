@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -644,10 +645,13 @@ if (items.isEmpty() && !isLoading) {
                                 .background(themeColor("feed_bg"))
                         ) {
                             if (isCurrentPage) {
+                                val playerWebView = remember { mutableStateOf<WebView?>(null) }
+                                var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
                                     factory = { ctx ->
                                         WebView(ctx).apply {
+                                            playerWebView.value = this
                                             settings.javaScriptEnabled = true
                                             settings.domStorageEnabled = true
                                             settings.mediaPlaybackRequiresUserGesture = false
@@ -658,11 +662,12 @@ if (items.isEmpty() && !isLoading) {
                                                 <!DOCTYPE html>
                                                 <html>
                                                 <body style="margin:0;padding:0;background:#000;overflow:hidden;">
+                                                    <style>html,body{background:#000!important;} iframe{pointer-events:none;} .ytp-chrome-top,.ytp-chrome-bottom,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-pause-overlay,.ytp-show-cards-title{display:none!important;}</style>
                                                     <div style="position:fixed;inset:0;overflow:hidden;">
                                                         <iframe
                                                             width="100%"
                                                             height="100%"
-                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=1&rel=0&playsinline=1"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&showinfo=0&color=black"
                                                             title="YouTube video player"
                                                             referrerpolicy="strict-origin-when-cross-origin"
                                                             frameborder="0"
@@ -695,6 +700,22 @@ update = { webView ->
                                         webView.stopLoading()
                                         webView.loadUrl("about:blank")
                                     }
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            val wv = playerWebView.value ?: return@clickable
+                                            val cmd = if (isVideoPlaying) "pauseVideo" else "playVideo"
+                                            wv.evaluateJavascript(
+                                                """document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"$cmd",args:[]}), "https://www.youtube-nocookie.com");""",
+                                                null
+                                            )
+                                            isVideoPlaying = !isVideoPlaying
+                                        }
                                 )
                             }
                         }
