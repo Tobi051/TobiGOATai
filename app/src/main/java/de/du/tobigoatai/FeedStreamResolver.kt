@@ -1,0 +1,51 @@
+package de.du.tobigoatai
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeLogEvent
+import com.metrolist.innertubex.InnerTubeLogger
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class FeedStream(
+    val videoUrl: String?,
+    val audioUrl: String?,
+    val headers: Map<String, String>,
+    val videoHeight: Int?
+)
+
+object FeedStreamResolver {
+    private val logger = object : InnerTubeLogger {
+        override fun log(event: InnerTubeLogEvent) {}
+    }
+    private val httpClient by lazy { HttpClient(OkHttp) }
+    private val innerTube by lazy { InnerTube(httpClient) }
+    private val extractor by lazy {
+        val store = RemotePlayerConfigStore(httpClient, PlayerConfigRepository.disabled(), logger)
+        val cipher = YouTubeCipherService(httpClient, store, logger)
+        val parser = YtConfigParserImpl(httpClient, innerTube, store, logger, cipher)
+        InnerTubeExtractor(parser, cipher, innerTube, ContentAwareFallbackStrategy())
+    }
+    private val cache = HashMap<String, FeedStream>()
+
+    suspend fun resolve(videoId: String): FeedStream? = withContext(Dispatchers.IO) {
+        cache[videoId]?.let { return@withContext it }
+        try {
+            val s = extractor.extract(videoId, ContentHints(wantVideo = true)) ?: return@withContext null
+            val result = FeedStream(s.videoUrl, s.audioUrl, s.headers, s.videoHeight)
+            if (result.videoUrl != null || result.audioUrl != null) cache[videoId] = result
+            result
+        } catch (e: Exception) {
+            android.util.Log.w("FeedStreamResolver", "resolve failed for $videoId", e)
+            null
+        }
+    }
+}

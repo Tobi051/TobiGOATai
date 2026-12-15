@@ -638,6 +638,8 @@ if (items.isEmpty() && !isLoading) {
                             .background(themeColor("feed_bg"))
                             .statusBarsPadding()
                     ) {
+                        val playerWebView = remember { mutableStateOf<WebView?>(null) }
+                        var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -645,8 +647,7 @@ if (items.isEmpty() && !isLoading) {
                                 .background(themeColor("feed_bg"))
                         ) {
                             if (isCurrentPage) {
-                                val playerWebView = remember { mutableStateOf<WebView?>(null) }
-                                var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
+
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
                                     factory = { ctx ->
@@ -727,6 +728,17 @@ update = { webView ->
                                 .fillMaxHeight(0.75f)
                                 .pointerInput(item.videoId) {
                                     detectTapGestures(
+                                        onTap = {
+                                            val wv = playerWebView.value
+                                            if (wv != null) {
+                                                val cmd = if (isVideoPlaying) "pauseVideo" else "playVideo"
+                                                wv.evaluateJavascript(
+                                                    """document.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({event:"command",func:"$cmd",args:[]}), "https://www.youtube-nocookie.com");""",
+                                                    null
+                                                )
+                                                isVideoPlaying = !isVideoPlaying
+                                            }
+                                        },
                                         onDoubleTap = {
                                             likeWithPop()
                                         }
