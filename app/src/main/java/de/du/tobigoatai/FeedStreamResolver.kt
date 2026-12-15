@@ -36,6 +36,15 @@ object FeedStreamResolver {
     }
     private val cache = HashMap<String, FeedStream>()
 
+    suspend fun resolveAudio(videoId: String): FeedStream? = withContext(Dispatchers.IO) {
+        try {
+            val s = extractor.extract(videoId, ContentHints(wantVideo = false)) ?: return@withContext null
+            FeedStream(s.videoUrl, s.audioUrl, s.headers, s.videoHeight)
+        } catch (e: Exception) {
+            android.util.Log.w("FeedStreamResolver", "resolveAudio failed for $videoId", e)
+            null
+        }
+    }
     suspend fun resolve(videoId: String): FeedStream? = withContext(Dispatchers.IO) {
         cache[videoId]?.let { return@withContext it }
         try {

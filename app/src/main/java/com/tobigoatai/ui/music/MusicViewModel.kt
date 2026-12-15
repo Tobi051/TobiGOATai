@@ -1014,10 +1014,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (ytId != null) {
             viewModelScope.launch {
                 try {
-                    val stream = de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
+                    val stream = de.du.tobigoatai.FeedStreamResolver.resolveAudio(ytId)
+                        ?: de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
                     val audio = stream?.audioUrl
                     if (audio.isNullOrBlank()) {
-                        _uiState.value = _uiState.value.copy(error = "Video-Ton konnte nicht geladen werden.")
+                        val info = if (stream == null) "kein Stream" else "audio leer, video=${stream.videoUrl != null}"
+                        _uiState.value = _uiState.value.copy(error = "Video-Ton fehlt: $info")
                     } else {
                         startPlayback(song.copy(audioUrl = audio))
                     }
