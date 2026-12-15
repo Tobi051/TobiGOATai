@@ -939,6 +939,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun playDownloaded(song: SavedSong) {
         playSaved(song)
     }
+
+    private fun toast(msg: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(getApplication(), msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     private fun startPlayback(song: SearchResult, headers: Map<String, String> = emptyMap()) {
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
@@ -1033,12 +1039,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     val audio = stream?.audioUrl
                     if (audio.isNullOrBlank()) {
                         val info = if (stream == null) "kein Stream" else "audio leer, video=${stream.videoUrl != null}"
-                        _uiState.value = _uiState.value.copy(error = "Video-Ton fehlt: $info")
+                        _uiState.value = _uiState.value.copy(error = "Video-Ton fehlt: $info"); toast("Ton fehlt: $info")
                     } else {
                         startPlayback(song.copy(audioUrl = audio), stream.headers ?: emptyMap())
                     }
                 } catch (e: Throwable) {
-                    _uiState.value = _uiState.value.copy(error = "Video-Audio-Fehler: ${e.message}")
+                    _uiState.value = _uiState.value.copy(error = "Video-Audio-Fehler: ${e.message}"); toast("Audio-Fehler: ${e.message}")
                 }
             }
             return
