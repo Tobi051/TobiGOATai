@@ -13,8 +13,8 @@ android {
         applicationId = "de.du.tobigoatai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 57
-        versionName = "1.56"
+        versionCode = 58
+        versionName = "1.57"
     }
 
     buildTypes {
@@ -73,5 +73,5 @@ implementation("androidx.compose.material:material-icons-extended:1.7.6")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
 
-    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.2")
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.2")
 }
