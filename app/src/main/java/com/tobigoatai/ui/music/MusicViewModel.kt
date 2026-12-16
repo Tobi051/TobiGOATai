@@ -1040,8 +1040,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         ?: de.du.tobigoatai.FeedStreamResolver.resolve(ytId)
                     val audio = stream?.audioUrl
                     if (audio.isNullOrBlank()) {
-                        val info = if (stream == null) "kein Stream (${de.du.tobigoatai.FeedStreamResolver.lastError})" else "audio leer, video=${stream.videoUrl != null}"
-                        _uiState.value = _uiState.value.copy(error = "Video-Ton fehlt: $info"); toast("Ton fehlt: $info")
+                        YouTubePlayerBridge.requestedVideoId.value = ytId
                     } else {
                         startPlayback(song.copy(audioUrl = audio), stream.headers ?: emptyMap())
                     }

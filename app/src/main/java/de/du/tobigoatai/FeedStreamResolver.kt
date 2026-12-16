@@ -7,6 +7,7 @@ import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
@@ -41,7 +42,7 @@ object FeedStreamResolver {
     }
     private val innerTube by lazy { InnerTube(httpClient) }
     private val extractor by lazy {
-        val store = RemotePlayerConfigStore(httpClient, MemPlayerConfigRepo(), logger)
+        val store = RemotePlayerConfigStore(httpClient, PlayerConfigRepository.disabled(), logger)
         val cipher = YouTubeCipherService(httpClient, store, logger)
         val parser = YtConfigParserImpl(httpClient, innerTube, store, logger, cipher)
         InnerTubeExtractor(parser, cipher, innerTube, ContentAwareFallbackStrategy())
@@ -50,7 +51,7 @@ object FeedStreamResolver {
 
     suspend fun resolveAudio(videoId: String): FeedStream? = withContext(Dispatchers.IO) {
         try {
-            val s = extractor.extract(videoId, ContentHints(wantVideo = false)); android.util.Log.w("FeedStreamResolver", "audio extract $videoId -> $s"); if (s == null) return@withContext null
+            val s = extractor.extract(videoId, ContentHints(wantVideo = false), audioQuality = AudioQuality.HIGH); android.util.Log.w("FeedStreamResolver", "audio extract $videoId -> $s"); if (s == null) return@withContext null
             FeedStream(s.videoUrl, s.audioUrl, s.headers, s.videoHeight)
         } catch (e: Exception) {
             android.util.Log.w("FeedStreamResolver", "resolveAudio failed for $videoId", e)
