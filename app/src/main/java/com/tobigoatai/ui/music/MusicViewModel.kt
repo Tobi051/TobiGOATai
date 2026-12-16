@@ -942,6 +942,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun toast(msg: String) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val cm = getApplication<android.app.Application>().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("err", msg))
             android.widget.Toast.makeText(getApplication(), msg, android.widget.Toast.LENGTH_LONG).show()
         }
     }

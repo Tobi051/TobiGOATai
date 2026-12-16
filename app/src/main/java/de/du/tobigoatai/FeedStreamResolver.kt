@@ -43,7 +43,7 @@ object FeedStreamResolver {
             FeedStream(s.videoUrl, s.audioUrl, s.headers, s.videoHeight)
         } catch (e: Exception) {
             android.util.Log.w("FeedStreamResolver", "resolveAudio failed for $videoId", e)
-            lastError = e.javaClass.simpleName + ": " + e.message
+            lastError = e.javaClass.simpleName + " reason=" + (e as? com.metrolist.innertubex.extraction.StreamResolveException)?.reason + " msg=" + e.message + " cause=" + e.cause?.javaClass?.simpleName + ": " + e.cause?.message
             null
         }
     }
