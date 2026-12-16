@@ -11,6 +11,7 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import io.ktor.client.HttpClient
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,7 +28,17 @@ object FeedStreamResolver {
     private val logger = object : InnerTubeLogger {
         override fun log(event: InnerTubeLogEvent) {}
     }
-    private val httpClient by lazy { HttpClient(OkHttp) }
+    private val httpClient by lazy {
+        HttpClient(OkHttp) {
+            install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
+                json(kotlinx.serialization.json.Json {
+                    ignoreUnknownKeys = true
+                    encodeDefaults = true
+                    isLenient = true
+                })
+            }
+        }
+    }
     private val innerTube by lazy { InnerTube(httpClient) }
     private val extractor by lazy {
         val store = RemotePlayerConfigStore(httpClient, MemPlayerConfigRepo(), logger)
