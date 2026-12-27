@@ -497,39 +497,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
-            val audiusSongs = try {
-                fetchAudius(q)
-            } catch (e: Exception) {
-                emptyList()
-            }
-            val jamendoSongs = try {
-                fetchJamendo(q)
-            } catch (e: Exception) {
-                emptyList()
-            }
-            val youTubeSongs = if (_uiState.value.musicOnly) {
-                emptyList()
-            } else {
-                try {
-                    val yt = fetchYouTube(q)
-                    if (yt.isEmpty()) {
-                        youtubeError = "YouTube liefert gerade keine Videos. Bereits geladene Videos bleiben erhalten."
-                        previousYouTubeResults
-                    } else yt
-                } catch (e: Exception) {
-                    youtubeError = "YouTube-Suche vorübergehend nicht verfügbar. Bereits geladene Videos bleiben erhalten."
-                    previousYouTubeResults
-                }
-            }
-            val dailymotionSongs = if (_uiState.value.musicOnly) {
-                emptyList()
-            } else {
-                try {
-                    fetchDailymotion(q)
-                } catch (e: Exception) {
-                    emptyList()
-                }
-            }
             val ytMusicSongs = try {
                 fetchYouTubeMusic(q)
             } catch (e: Exception) {
