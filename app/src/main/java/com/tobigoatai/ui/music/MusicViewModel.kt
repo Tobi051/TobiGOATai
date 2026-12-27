@@ -86,6 +86,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val likedSongs = mutableListOf<SavedSong>()
     private val playlists = mutableMapOf<String, MutableList<SavedSong>>()
     private val downloadedSongs = loadDownloads()
+    init { syncDownloadsFromServer() }
     private var lastPlayRequestId: String? = null
     private var lastPlayRequestAt = 0L
     init {
@@ -93,7 +94,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             likedSongs = likedSongs.toList(),
             playlists = playlists.toMap(),
             downloadedSongs = downloadedSongs.toList(),
-            downloadedIds = downloadedSongs.map { it.id }.toSet()
+            downloadedIds = downloadedSongs.filter { File(musicDir, "${it.id}.mp3").exists() }.map { it.id }.toSet()
         )
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1071,6 +1072,25 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(isDownloadingId = song.id)
             try {
                 withContext(Dispatchers.IO) {
+                    if (song.source == "YouTube Music" || song.source == "YouTube") {
+                        val vid = song.youtubeVideoId ?: throw Exception("Download nicht möglich.")
+                        val st = de.du.tobigoatai.FeedStreamResolver.resolveAudio(vid)
+                            ?: de.du.tobigoatai.FeedStreamResolver.resolve(vid)
+                        val au = st?.audioUrl ?: throw Exception("Stream nicht verfügbar.")
+                        val yc = URL(au).openConnection() as HttpURLConnection
+                        st.headers.forEach { (k, v) -> yc.setRequestProperty(k, v) }
+                        yc.connect()
+                        if (yc.responseCode !in 200..299) {
+                            val c = yc.responseCode
+                            yc.disconnect()
+                            throw Exception("Download nicht möglich (HTTP $c).")
+                        }
+                        yc.inputStream.use { input ->
+                            FileOutputStream(file).use { output -> input.copyTo(output) }
+                        }
+                        yc.disconnect()
+                        return@withContext
+                    }
                     val url = when (song.source) {
                         "Jamendo" -> song.downloadUrl
                         else -> "$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai"
@@ -1110,9 +1130,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     downloadedSongs.add(saved)
                 }
                 saveDownloads(getApplication(), downloadedSongs)
+                syncAddDownload(saved)
                 _uiState.value = _uiState.value.copy(
                     isDownloadingId = null,
-                    downloadedIds = downloadedSongs.map { it.id }.toSet(),
+                    downloadedIds = downloadedSongs.filter { File(musicDir, "${it.id}.mp3").exists() }.map { it.id }.toSet(),
                     downloadedSongs = downloadedSongs.toList()
                 )
             } catch (e: Exception) {
@@ -1122,6 +1143,52 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     error = e.message ?: "Download fehlgeschlagen"
                 )
             }
+        }
+    }
+    private fun syncAddDownload(s: SavedSong) {
+        val token = de.du.tobigoatai.feedToken(getApplication())
+        if (token.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                de.du.tobigoatai.DownloadsApi.add(token, s.id, s.title, s.artist, s.thumbnail, s.source, s.youtubeVideoId)
+            } catch (e: Exception) { }
+        }
+    }
+    fun syncDownloadsFromServer() {
+        val token = de.du.tobigoatai.feedToken(getApplication())
+        if (token.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val remote = de.du.tobigoatai.DownloadsApi.list(token)
+                fun str(o: org.json.JSONObject, k: String): String? =
+                    if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
+                var changed = false
+                for (o in remote) {
+                    val id = str(o, "id") ?: continue
+                    if (downloadedSongs.any { it.id == id }) continue
+                    downloadedSongs.add(
+                        SavedSong(
+                            id = id,
+                            title = str(o, "title") ?: "Unbekannter Titel",
+                            artist = str(o, "artist") ?: "",
+                            thumbnail = str(o, "thumbnail"),
+                            source = str(o, "source"),
+                            youtubeVideoId = str(o, "youtubeVideoId")
+                        )
+                    )
+                    changed = true
+                }
+                val remoteIds = remote.mapNotNull { str(it, "id") }.toSet()
+                downloadedSongs.filter { it.id !in remoteIds && File(musicDir, "${it.id}.mp3").exists() }
+                    .forEach { syncAddDownload(it) }
+                if (changed) {
+                    saveDownloads(getApplication(), downloadedSongs)
+                    _uiState.value = _uiState.value.copy(
+                        downloadedSongs = downloadedSongs.toList(),
+                        downloadedIds = downloadedSongs.filter { File(musicDir, "${it.id}.mp3").exists() }.map { it.id }.toSet()
+                    )
+                }
+            } catch (e: Exception) { }
         }
     }
     private fun saveDownloads(app: Application, songs: List<SavedSong>) {
