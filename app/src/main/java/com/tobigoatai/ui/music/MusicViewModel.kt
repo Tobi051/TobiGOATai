@@ -1198,6 +1198,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             // Download bleibt trotzdem erhalten
         }
     }
+    fun downloadSaved(song: SavedSong) { download(savedToSearchResult(song)) }
     fun toggleLike(song: SearchResult) {
         val saved = savedSong(song)
         scheduleRecommendationRefresh()

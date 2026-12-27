@@ -270,7 +270,7 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
                 when {
                     busy -> CircularProgress()
                     done -> Icon(Icons.Rounded.Check, "Geladen", tint = Color.Black, modifier = Modifier.size(17.dp))
-                    else -> Icon(Icons.Rounded.KeyboardArrowDown, "Download", tint = Ash, modifier = Modifier.size(19.dp))
+                    else -> Icon(DownloadIcons.Download, "Download", tint = Ink, modifier = Modifier.size(20.dp))
                 }
             }
         }
