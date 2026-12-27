@@ -962,7 +962,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         try {
-            val item = MediaItem.fromUri(Uri.parse(audioUri))
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(audioUri))
+                .setMediaId(song.id)
+                .setMediaMetadata(
+                    androidx.media3.common.MediaMetadata.Builder()
+                        .setTitle(song.title)
+                        .setArtist(song.artist)
+                        .setArtworkUri(song.thumbnail?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
+                        .build()
+                )
+                .build()
             if (headers.isNotEmpty()) {
                 try {
                     val dsFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
