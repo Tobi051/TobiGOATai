@@ -74,5 +74,5 @@ implementation("androidx.compose.material:material-icons-extended:1.7.6")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.5.1")
 
-    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.2")
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:9470423464f7ed4de400810feb8bb3a42f2b7303")
 }

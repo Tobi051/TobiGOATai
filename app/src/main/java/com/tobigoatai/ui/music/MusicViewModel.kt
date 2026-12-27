@@ -535,7 +535,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 emptyList()
             }
-            val combined = ytMusicSongs + audiusSongs + jamendoSongs + youTubeSongs + dailymotionSongs
+            val combined = ytMusicSongs
             val filtered = when {
                 _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" || it.source == "Dailymotion" }
                 _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" && it.source != "Dailymotion" }
@@ -661,7 +661,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private suspend fun fetchYouTubeMusic(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
+    private suspend fun fetchYouTubeMusic(q: String): List<SearchResult> { val fresh = de.du.tobigoatai.YtMusicRepo.search(q); return if (fresh.isNotEmpty()) fresh else fetchYouTubeMusicLegacy(q) }
+    private suspend fun fetchYouTubeMusicLegacy(q: String): List<SearchResult> = withContext(Dispatchers.IO) {
         try {
             val conn = URL("https://music.youtube.com/youtubei/v1/search?prettyPrint=false")
                 .openConnection() as java.net.HttpURLConnection

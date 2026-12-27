@@ -1,11 +1,14 @@
 package com.tobigoatai.ui.music
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.math.abs
 
 data class LyricLine(val timeMs: Long, val text: String)
 
@@ -17,36 +20,95 @@ object LyricsClient {
     private val cache = HashMap<String, Lyrics?>()
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    private val genericArtists = setOf("youtube", "youtube music", "dailymotion", "audius", "unbekannter künstler", "")
+    private val junkBrackets = Regex(
+        """\s*[\(\[\{][^\)\]\}]*(official|video|audio|lyrics?|lyric|visuali[sz]er|m/v|\bmv\b|hd|4k|remaster|explicit|clip)[^\)\]\}]*[\)\]\}]""",
+        RegexOption.IGNORE_CASE
+    )
+    private val featTail = Regex("""\s*[\(\[]?\s*(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
+
+    fun cleanArtist(a: String): String = a
+        .replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*VEVO$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*Official$""", RegexOption.IGNORE_CASE), "")
+        .trim()
+
+    fun cleanTitle(t: String): String {
+        var x = t
+        repeat(3) { x = x.replace(junkBrackets, "") }
+        x = x.replace(featTail, "")
+        x = x.substringBefore("|").trim()
+        return x.trim()
+    }
+
+    private fun normalize(title: String, artist: String): Pair<String, String> {
+        var a = cleanArtist(artist)
+        var t = cleanTitle(title)
+        if (" - " in t) {
+            val left = t.substringBefore(" - ").trim()
+            val right = t.substringAfter(" - ").trim()
+            if (a.lowercase() in genericArtists || left.equals(a, ignoreCase = true) ||
+                a.lowercase().contains(left.lowercase())) {
+                a = left; t = right
+            }
+        }
+        return t to a
+    }
+
     suspend fun fetch(title: String, artist: String, album: String? = null, durationSec: Int? = null): Lyrics? =
         withContext(Dispatchers.IO) {
-            val key = "$artist|$title"
+            val (t, a) = normalize(title, artist)
+            val artistForQuery = if (a.lowercase() in genericArtists) "" else a
+            val key = "$artistForQuery|$t"
             if (cache.containsKey(key)) return@withContext cache[key]
-            val result = try {
-                val q = buildString {
-                    append("https://lrclib.net/api/get?track_name=${enc(title)}&artist_name=${enc(artist)}")
-                    if (!album.isNullOrBlank()) append("&album_name=${enc(album)}")
-                    if (durationSec != null && durationSec > 0) append("&duration=$durationSec")
-                }
-                parse(get(q)) ?: searchFallback(title, artist)
-            } catch (e: Exception) {
-                android.util.Log.w("LyricsClient", "fetch failed", e)
-                null
+            var failed = false
+            fun attempt(block: () -> Lyrics?): Lyrics? = try { block() } catch (e: Exception) {
+                failed = true; android.util.Log.w("LyricsClient", "attempt failed", e); null
             }
-            cache[key] = result
+            val dur = durationSec?.takeIf { it > 0 }
+            val result =
+                attempt { if (artistForQuery.isNotBlank()) exact(t, artistForQuery, album, dur) else null }
+                    ?: attempt { if (artistForQuery.isNotBlank()) search("track_name=${enc(t)}&artist_name=${enc(artistForQuery)}", dur) else null }
+                    ?: attempt { search("q=${enc("$artistForQuery $t".trim())}", dur) }
+                    ?: attempt { search("q=${enc(t)}", dur) }
+            if (result != null || !failed) cache[key] = result
             result
         }
 
-    private fun searchFallback(title: String, artist: String): Lyrics? {
-        val body = get("https://lrclib.net/api/search?q=${enc("$artist $title")}") ?: return null
-        val arr = JsonParser.parseString(body).asJsonArray
-        for (el in arr) parse(el.toString())?.let { return it }
+    private fun exact(t: String, a: String, album: String?, dur: Int?): Lyrics? {
+        val q = buildString {
+            append("https://lrclib.net/api/get?track_name=${enc(t)}&artist_name=${enc(a)}")
+            if (!album.isNullOrBlank()) append("&album_name=${enc(album)}")
+            if (dur != null) append("&duration=$dur")
+        }
+        return parse(get(q))
+    }
+
+    private fun search(params: String, dur: Int?): Lyrics? {
+        val body = get("https://lrclib.net/api/search?$params") ?: return null
+        val arr: JsonArray = JsonParser.parseString(body).asJsonArray
+        val items = arr.map { it.asJsonObject }
+        val ranked = items.sortedWith(
+            compareByDescending<JsonObject> { hasSynced(it) }
+                .thenBy { o -> if (dur == null) 0.0 else abs((o.get("duration")?.takeIf { !it.isJsonNull }?.asDouble ?: 9999.0) - dur) }
+        )
+        for (o in ranked) {
+            if (dur != null) {
+                val d = o.get("duration")?.takeIf { !it.isJsonNull }?.asDouble ?: continue
+                if (abs(d - dur) > 8) continue
+            }
+            parse(o.toString())?.let { return it }
+        }
         return null
     }
+
+    private fun hasSynced(o: JsonObject): Boolean =
+        o.get("syncedLyrics")?.takeIf { !it.isJsonNull }?.asString?.isNotBlank() == true
 
     private fun get(url: String): String? {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "TobE (https://github.com/)")
+        c.setRequestProperty("User-Agent", "TobE Music (Android)")
         return try {
             if (c.responseCode != 200) null else c.inputStream.bufferedReader().readText()
         } finally { c.disconnect() }

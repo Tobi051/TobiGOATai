@@ -40,7 +40,7 @@ object FeedStreamResolver {
             }
         }
     }
-    private val innerTube by lazy { InnerTube(httpClient) }
+    val innerTube by lazy { InnerTube(httpClient) }
     private val extractor by lazy {
         val store = RemotePlayerConfigStore(httpClient, PlayerConfigRepository.disabled(), logger)
         val cipher = YouTubeCipherService(httpClient, store, logger)
