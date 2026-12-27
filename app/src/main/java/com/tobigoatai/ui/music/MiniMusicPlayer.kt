@@ -47,6 +47,8 @@ fun MiniMusicPlayerBody(
 
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    val lyricsEnabled = androidx.compose.ui.platform.LocalContext.current
+        .getSharedPreferences("settings_prefs", 0).getBoolean("lyrics_enabled", true)
     var recordAngle by remember(currentSong.id) { mutableStateOf(0f) }
 
     LaunchedEffect(currentSong.id, state.isPlaying) {
@@ -243,7 +245,7 @@ fun MiniMusicPlayerBody(
                 ) {
                     Text(
                         text = currentSong.title,
-                        modifier = Modifier.clickable { showLyrics = true },
+                        modifier = Modifier.clickable(enabled = lyricsEnabled) { showLyrics = true },
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White,
                         maxLines = 1,

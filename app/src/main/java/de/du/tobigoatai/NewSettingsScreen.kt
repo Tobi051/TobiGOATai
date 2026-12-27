@@ -257,6 +257,10 @@ fun NewSettingsScreen(
         }
 
         val teal = Color(0xFF2DD4BF)
+        Section("MUSIK", Color(0xFF38BDF8)) {
+            val lyricsOn = pref("lyrics_enabled", true)
+            Row2("\uD83C\uDFA4", Color(0xFF38BDF8), "Songtexte", "Tippe im Player auf den Titel, um den Text zu sehen", true) { Toggle(lyricsOn, "lyrics_enabled", Color(0xFF0284C7)) }
+        }
         Section("BENACHRICHTIGUNGEN", teal) {
             Row2("\uD83D\uDD14", Color(0xFF14B8A6), "Push-Mitteilungen", "Neue Follower, Likes und Updates", true) { Toggle(push, "push", Color(0xFF0D9488)) }
             Row2("\u2709", Color(0xFF14B8A6), "Nachrichten", "Privater Chat und AI-Chat") { Toggle(msgs, "messages", Color(0xFF0D9488)) }
