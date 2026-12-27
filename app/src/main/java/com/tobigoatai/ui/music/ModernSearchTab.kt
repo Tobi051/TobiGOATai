@@ -164,12 +164,11 @@ private fun SearchField(state: MusicUiState, viewModel: MusicViewModel, kb: andr
 
 @Composable
 private fun FilterRow(state: MusicUiState, viewModel: MusicViewModel) {
-    val all = !state.videoOnly && !state.musicOnly && !state.onlyDownloadable
+    val all = !state.videoOnly && !state.musicOnly
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill("Alle", all, Modifier.weight(1f)) { viewModel.setAllFilter() }
         Pill("Songs", state.musicOnly, Modifier.weight(1f)) { viewModel.toggleMusicOnly() }
         Pill("Videos", state.videoOnly, Modifier.weight(1f)) { viewModel.toggleVideoOnly() }
-        Pill("Download", state.onlyDownloadable, Modifier.weight(1f)) { viewModel.toggleOnlyDownloadable() }
     }
 }
 

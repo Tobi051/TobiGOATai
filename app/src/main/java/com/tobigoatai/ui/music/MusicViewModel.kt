@@ -498,13 +498,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         searchJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSearching = true, error = null)
             val ytMusicSongs = try {
-                fetchYouTubeMusic(q)
+                if (_uiState.value.videoOnly) fetchYouTube(q) else fetchYouTubeMusic(q)
             } catch (e: Exception) {
                 emptyList()
             }
             val combined = ytMusicSongs
             val filtered = when {
-                _uiState.value.videoOnly -> combined.filter { it.source == "YouTube" || it.source == "Dailymotion" }
+                _uiState.value.videoOnly -> combined
                 _uiState.value.musicOnly -> combined.filter { it.source != "YouTube" && it.source != "Dailymotion" }
                 else -> combined
             }
