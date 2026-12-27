@@ -257,7 +257,7 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
         Spacer(Modifier.width(6.dp))
         LikeButton(song, state, viewModel)
         Spacer(Modifier.width(6.dp))
-        if (song.isDownloadable || song.downloadUrl != null) {
+        if (song.isDownloadable || song.downloadUrl != null || song.source == "YouTube Music" || song.source == "YouTube") {
             val done = song.id in state.downloadedIds
             val busy = state.isDownloadingId == song.id
             Box(
