@@ -669,6 +669,8 @@ if (items.isEmpty() && !isLoading) {
                     ) {
                         val playerWebView = remember { mutableStateOf<WebView?>(null) }
                         var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
+                        val musicIsPlaying = musicViewModel.uiState.collectAsState().value.isPlaying
+                        LaunchedEffect(musicIsPlaying, item.videoId) { if (musicIsPlaying) isVideoPlaying = false }
                         var fetchedDate by remember(item.videoId) { mutableStateOf("") }
                         LaunchedEffect(item.videoId) {
                             if (item.releaseDate.isBlank()) fetchedDate = VideoDateResolver.get(item.videoId)
