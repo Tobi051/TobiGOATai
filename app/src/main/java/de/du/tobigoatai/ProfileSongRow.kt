@@ -1,5 +1,6 @@
 package de.du.tobigoatai
 
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,10 @@ fun LazyGridScope.profileSongRows(
     songs: List<ProfileSong>,
     onSongClick: (ProfileSong) -> Unit,
     onPlayClick: (ProfileSong) -> Unit,
-    onShareClick: (ProfileSong) -> Unit
+    onShareClick: (ProfileSong) -> Unit,
+    onDownloadClick: ((ProfileSong) -> Unit)? = null,
+    downloadedIds: Set<String> = emptySet(),
+    busyId: String? = null
 ) {
     items(
         items = songs,
@@ -52,7 +56,10 @@ fun LazyGridScope.profileSongRows(
             song = song,
             onClick = { onSongClick(song) },
             onPlayClick = { onPlayClick(song) },
-            onShareClick = { onShareClick(song) }
+            onShareClick = { onShareClick(song) },
+            onDownloadClick = onDownloadClick?.let { cb -> { cb(song) } },
+            isDownloaded = song.id in downloadedIds,
+            isBusy = busyId == song.id
         )
     }
 }
@@ -63,6 +70,9 @@ fun ProfileSongRow(
     onClick: () -> Unit,
     onPlayClick: () -> Unit,
     onShareClick: () -> Unit,
+    onDownloadClick: (() -> Unit)? = null,
+    isDownloaded: Boolean = false,
+    isBusy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -98,6 +108,38 @@ fun ProfileSongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        if (onDownloadClick != null) {
+            IconButton(
+                onClick = { if (!isDownloaded && !isBusy) onDownloadClick() },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (isDownloaded) Color.White else RowButtonBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        isBusy -> androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
+                        )
+                        isDownloaded -> Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "Geladen",
+                            tint = Color.Black,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        else -> Icon(
+                            imageVector = com.tobigoatai.ui.music.DownloadIcons.Download,
+                            contentDescription = "Herunterladen: ${song.title}",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
         }
         IconButton(onClick = onShareClick, modifier = Modifier.size(44.dp)) {
             Box(

@@ -530,7 +530,10 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                             songs = songRows,
                             onSongClick = { playSong(it) },
                             onPlayClick = { playSong(it) },
-                            onShareClick = { shareSong = it }
+                            onShareClick = { shareSong = it },
+                            onDownloadClick = { ps -> music.likedSongs.firstOrNull { it.id == ps.id }?.let { musicViewModel.downloadSaved(it) } },
+                            downloadedIds = music.downloadedIds,
+                            busyId = music.isDownloadingId
                         )
                     }
                 }
