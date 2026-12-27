@@ -830,7 +830,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun play(song: SearchResult) {
         notePlayed(song)
-        if (song.source == "YouTube" || song.source == "YouTube Music") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
+        if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
             YouTubePlayerBridge.requestedVideoId.value = song.youtubeVideoId
             return
         }
@@ -864,7 +864,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             queueIndex = index,
             currentPlayingId = song.id
         )
-        startPlayback(song)
+        playFromQueue(index)
     }
     private fun savedToSearchResult(song: SavedSong): SearchResult {
         val source = song.source?.takeIf { it.isNotBlank() } ?: when {
