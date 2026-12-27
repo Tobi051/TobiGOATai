@@ -46,6 +46,7 @@ fun MiniMusicPlayerBody(
     val currentSong = state.queue.getOrNull(state.queueIndex) ?: return
 
     var showPlaylistPicker by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     var recordAngle by remember(currentSong.id) { mutableStateOf(0f) }
 
     LaunchedEffect(currentSong.id, state.isPlaying) {
@@ -242,6 +243,7 @@ fun MiniMusicPlayerBody(
                 ) {
                     Text(
                         text = currentSong.title,
+                        modifier = Modifier.clickable { showLyrics = true },
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White,
                         maxLines = 1,
@@ -280,6 +282,45 @@ fun MiniMusicPlayerBody(
                             inactiveTrackColor = Color.White.copy(alpha = 0.22f)
                         )
                     )
+                }
+            }
+        }
+    }
+
+    if (showLyrics) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showLyrics = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(480.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF171717))
+            ) {
+                Column {
+                    Text(
+                        text = currentSong.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                    )
+                    Text(
+                        text = currentSong.artist,
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        LyricsPanel(
+                            title = currentSong.title,
+                            artist = currentSong.artist,
+                            positionMs = state.positionMs,
+                            durationMs = state.durationMs
+                        )
+                    }
                 }
             }
         }
