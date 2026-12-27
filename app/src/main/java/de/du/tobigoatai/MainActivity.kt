@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.BLACK
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); CrashLog.showPrevious(this); CrashLog.install(this)
         UsageTracker.init(applicationContext)
 
         if (android.os.Build.VERSION.SDK_INT >= 33) {
