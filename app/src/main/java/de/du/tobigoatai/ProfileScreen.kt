@@ -595,7 +595,8 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                             }
                         } else {
                             val entries = music.playlists.entries.toList()
-                            val plItems = entries.mapIndexed { i, e ->
+                            val dlSongs = music.downloadedSongs
+                            val plItems = listOf(PublicProfileItem("dl", "Downloads", "${dlSongs.size} Songs", dlSongs.firstOrNull()?.thumbnail ?: "")) + entries.mapIndexed { i, e ->
                                 PublicProfileItem("p$i", e.key, "${e.value.size} Songs", e.value.firstOrNull()?.thumbnail ?: "")
                             }
                             LazyVerticalGrid(
@@ -611,7 +612,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                                         onClick = {
                                             val idx = item.id.drop(1).toIntOrNull()
                                             val e = idx?.let { entries.getOrNull(it) }
-                                            if (e != null) PlaylistViewerState.open(e.key, e.value)
+                                            if (item.id == "dl") PlaylistViewerState.open("Downloads", dlSongs) else if (e != null) PlaylistViewerState.open(e.key, e.value)
                                         },
                                         onMenuClick = { }
                                     )
