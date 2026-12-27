@@ -74,7 +74,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun closeSongSearch() {
         _showSongSearch.value = false
     }
-    private val exoPlayer = ExoPlayer.Builder(application).build()
+    private val exoPlayer = ExoPlayer.Builder(application).build().also { PlayerHolder.player = it }
     private val _uiState = MutableStateFlow(MusicUiState())
     val uiState: StateFlow<MusicUiState> = _uiState
     private val gson = Gson()
@@ -948,6 +948,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     private fun startPlayback(song: SearchResult, headers: Map<String, String> = emptyMap()) {
+        MusicService.start(getApplication())
         val localFile = File(musicDir, "${song.id}.mp3")
         val audioUri = if (localFile.exists()) {
             Uri.fromFile(localFile).toString()
@@ -1197,6 +1198,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     override fun onCleared() {
+        PlayerHolder.player = null
+        MusicService.stop(getApplication())
         exoPlayer.release()
         super.onCleared()
     }
