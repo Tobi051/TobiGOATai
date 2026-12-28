@@ -668,7 +668,7 @@ if (items.isEmpty() && !isLoading) {
                             .statusBarsPadding()
                     ) {
                         val playerWebView = remember { mutableStateOf<WebView?>(null) }
-                        var isVideoPlaying by remember(item.videoId) { mutableStateOf(true) }
+                        var isVideoPlaying by remember(item.videoId) { mutableStateOf(!musicViewModel.uiState.value.isPlaying) }
                         val musicIsPlaying = musicViewModel.uiState.collectAsState().value.isPlaying
                         LaunchedEffect(musicIsPlaying, item.videoId) { if (musicIsPlaying) isVideoPlaying = false }
                         var fetchedDate by remember(item.videoId) { mutableStateOf("") }
@@ -703,7 +703,7 @@ if (items.isEmpty() && !isLoading) {
                                                         <iframe
                                                             width="100%"
                                                             height="100%"
-                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&showinfo=0&color=black"
+                                                            src="https://www.youtube-nocookie.com/embed/${item.videoId}?enablejsapi=1&autoplay=${if (musicViewModel.uiState.value.isPlaying) "0" else PlaybackPrefs.autoplayParam(ctx)}&mute=0&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&showinfo=0&color=black"
                                                             title="YouTube video player"
                                                             referrerpolicy="strict-origin-when-cross-origin"
                                                             frameborder="0"
