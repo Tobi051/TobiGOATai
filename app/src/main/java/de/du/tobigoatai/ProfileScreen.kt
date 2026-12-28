@@ -1,7 +1,4 @@
 package de.du.tobigoatai
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -497,29 +494,6 @@ fun ProfileScreen(viewModel: ChatViewModel) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF262633)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            var showStats by remember { mutableStateOf(false) }
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .zIndex(10f)
-                    .padding(start = 16.dp, bottom = 16.dp)
-                    .size(48.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color(0xFF262633))
-                    .clickable { showStats = true },
-                contentAlignment = Alignment.Center
-            ) { Text("\uD83C\uDFA7") }
-            if (showStats) {
-                AlertDialog(
-                    onDismissRequest = { showStats = false },
-                    confirmButton = { TextButton(onClick = { showStats = false }) { Text(tr("Schließen")) } },
-                    text = {
-                        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                            com.tobigoatai.ui.music.ListeningStatsCards(musicViewModel)
-                        }
-                    }
-                )
-            }
             when (tab) {
                 0 -> LikedVideosProfileScreen(viewModel)
                 1 -> {
