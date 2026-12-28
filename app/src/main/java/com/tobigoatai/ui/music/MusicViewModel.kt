@@ -867,11 +867,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         )
         playFromQueue(index)
     }
+    private fun videoIdOf(song: SearchResult): String? {
+        song.youtubeVideoId?.takeIf { it.isNotBlank() }?.let { return it }
+        return when {
+            song.id.startsWith("ytmusic_") -> song.id.removePrefix("ytmusic_")
+            song.id.startsWith("youtube_") -> song.id.removePrefix("youtube_")
+            Regex("[A-Za-z0-9_-]{11}").matches(song.id) -> song.id
+            else -> null
+        }
+    }
+
     private fun savedToSearchResult(song: SavedSong): SearchResult {
         val source = song.source?.takeIf { it.isNotBlank() } ?: when {
             song.id.startsWith("ytmusic_") -> "YouTube Music"
             song.id.startsWith("youtube_") -> "YouTube"
             song.id.startsWith("jamendo_") -> "Jamendo"
+            Regex("[A-Za-z0-9_-]{11}").matches(song.id) -> "YouTube Music"
             else -> "Audius"
         }
         val youtubeId = song.youtubeVideoId?.takeIf { it.isNotBlank() }
@@ -1077,8 +1088,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(isDownloadingId = song.id)
             try {
                 withContext(Dispatchers.IO) {
-                    if (song.source == "YouTube Music" || song.source == "YouTube") {
-                        val vid = song.youtubeVideoId ?: throw Exception("Download nicht möglich.")
+                    val ytId = videoIdOf(song)
+                    if (song.source != "Jamendo" && ytId != null) {
+                        val vid = ytId
                         val st = de.du.tobigoatai.FeedStreamResolver.resolveAudio(vid)
                             ?: de.du.tobigoatai.FeedStreamResolver.resolve(vid)
                         val au = st?.audioUrl ?: throw Exception("Stream nicht verfügbar.")
@@ -1098,7 +1110,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     val url = when (song.source) {
                         "Jamendo" -> song.downloadUrl
-                        else -> "$audiusApi/tracks/${song.id}/download?app_name=TobiGOATai"
+                        else -> "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai"
                     }
                     if (url.isNullOrBlank()) {
                         throw Exception("Download nicht möglich.")
@@ -1111,7 +1123,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         val errorStream = connection.errorStream
                         val errorText = errorStream?.bufferedReader()?.readText() ?: ""
                         connection.disconnect()
-                        throw Exception("Download nicht möglich (HTTP $code, ${song.source}). $errorText")
+                        throw Exception("Download nicht möglich (HTTP $code, ${song.source} ${song.id}). $errorText")
                     }
                     connection.inputStream.use { input ->
                         FileOutputStream(file).use { output ->
