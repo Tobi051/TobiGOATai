@@ -69,7 +69,9 @@ data class MusicUiState(
     val recommendations: List<SearchResult> = emptyList(),
     val isLoadingRecommendations: Boolean = false,
     val sleepTimerEndsAt: Long? = null,
-    val sleepAfterSong: Boolean = false
+    val sleepAfterSong: Boolean = false,
+    val playbackSpeed: Float = 1f,
+    val skipSilence: Boolean = false
 )
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _showSongSearch = MutableStateFlow(false)
@@ -1064,6 +1066,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(isPlaying = false)
                 .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
         }
+    }
+    init {
+        val prefs = getApplication<Application>().getSharedPreferences("settings_prefs", 0)
+        val spd = prefs.getFloat("playback_speed", 1f)
+        val sk = prefs.getBoolean("skip_silence", false)
+        exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(spd, 1f)
+        exoPlayer.skipSilenceEnabled = sk
+        _uiState.value = _uiState.value.copy(playbackSpeed = spd, skipSilence = sk)
+    }
+    fun setPlaybackSpeed(v: Float) {
+        exoPlayer.playbackParameters = androidx.media3.common.PlaybackParameters(v, 1f)
+        getApplication<Application>().getSharedPreferences("settings_prefs", 0)
+            .edit().putFloat("playback_speed", v).apply()
+        _uiState.value = _uiState.value.copy(playbackSpeed = v)
+    }
+    fun setSkipSilence(on: Boolean) {
+        exoPlayer.skipSilenceEnabled = on
+        getApplication<Application>().getSharedPreferences("settings_prefs", 0)
+            .edit().putBoolean("skip_silence", on).apply()
+        _uiState.value = _uiState.value.copy(skipSilence = on)
     }
     private var sleepJob: kotlinx.coroutines.Job? = null
     fun setSleepTimer(minutes: Int?, afterSong: Boolean = false) {

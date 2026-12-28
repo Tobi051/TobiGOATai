@@ -1,5 +1,6 @@
 package com.tobigoatai.ui.music
 
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -373,6 +374,26 @@ fun MiniMusicPlayerBody(
             title = { Text(tr("Warteschlange")) },
             text = {
                 Column {
+                    Text("Tempo: " + state.playbackSpeed.toString().removeSuffix(".0") + "x", fontSize = 13.sp)
+                    Row {
+                        listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { spd ->
+                            TextButton(
+                                onClick = { viewModel.setPlaybackSpeed(spd) },
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) {
+                                Text(
+                                    spd.toString().removeSuffix(".0") + "x",
+                                    fontWeight = if (state.playbackSpeed == spd) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (state.playbackSpeed == spd) Color(0xFF4CAF50) else LocalContentColor.current
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Stille überspringen", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Switch(checked = state.skipSilence, onCheckedChange = { viewModel.setSkipSilence(it) })
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(timerLabel, fontSize = 13.sp)
                     Row {
                         listOf(15, 30, 45, 60).forEach { min ->
@@ -395,7 +416,7 @@ fun MiniMusicPlayerBody(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    LazyColumn(state = listState, modifier = Modifier.heightIn(max = 340.dp)) {
+                    LazyColumn(state = listState, modifier = Modifier.heightIn(max = 220.dp)) {
                         itemsIndexed(state.queue) { i, s ->
                             val isCur = i == state.queueIndex
                             Row(
