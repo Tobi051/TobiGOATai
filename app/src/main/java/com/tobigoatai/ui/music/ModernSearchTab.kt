@@ -1,5 +1,8 @@
 package com.tobigoatai.ui.music
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -187,23 +190,44 @@ private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicViewModel) {
     val isVideo = song.source.equals("YouTube", ignoreCase = true) || song.source.equals("Dailymotion", ignoreCase = true)
     val playing = state.currentPlayingId == song.id && state.isPlaying
     var pressed by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.98f else 1f, label = "press")
     Row(
         Modifier.fillMaxWidth().graphicsScale(scale)
             .clip(RoundedCornerShape(16.dp)).background(Card)
             .border(1.dp, Line, RoundedCornerShape(16.dp))
-            .clickable {
-                pressed = true
-                if (playing) viewModel.togglePlayPause() else viewModel.play(song)
-            }
+            .combinedClickable(
+                onClick = {
+                    pressed = true
+                    if (playing) viewModel.togglePlayPause() else viewModel.play(song)
+                },
+                onLongClick = { menuOpen = true }
+            )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text("Als Nächstes spielen") },
+                onClick = {
+                    menuOpen = false
+                    if (state.queue.isEmpty()) viewModel.play(song) else viewModel.addToQueueNext(song)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Ans Ende der Warteschlange") },
+                onClick = {
+                    menuOpen = false
+                    if (state.queue.isEmpty()) viewModel.play(song) else viewModel.addToQueueEnd(song)
+                }
+            )
+        }
         if (isVideo) {
             Box(
                 Modifier.width(98.dp).height(58.dp)

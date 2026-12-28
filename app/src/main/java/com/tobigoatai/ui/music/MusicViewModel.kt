@@ -1114,6 +1114,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         list.add((curIdx + 1).coerceAtMost(list.size), song)
         _uiState.value = st.copy(queue = list, queueIndex = curIdx)
     }
+    fun addToQueueEnd(song: SearchResult) {
+        val st = _uiState.value
+        if (st.queue.isEmpty()) return
+        if (st.queue.any { it.id == song.id }) return
+        _uiState.value = st.copy(queue = st.queue + song)
+    }
     fun playNext() {
         val state = _uiState.value
         if (state.queueIndex + 1 < state.queue.size) {
