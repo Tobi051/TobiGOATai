@@ -605,18 +605,17 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                         } else {
                             val entries = music.playlists.entries.toList()
                             val dlSongs = music.downloadedSongs
-                            val plItems = listOf(PublicProfileItem("dl", "Downloads", "${dlSongs.size} Songs", dlSongs.firstOrNull()?.thumbnail ?: "")) + entries.mapIndexed { i, e ->
-                                PublicProfileItem("p$i", e.key, "${e.value.size} Songs", e.value.firstOrNull()?.thumbnail ?: "")
-                            }
+                            val plItems = listOf(PlTile("dl", "Downloads", dlSongs.size.toString() + " Songs", dlSongs.firstOrNull()?.thumbnail ?: "")) +
+                                entries.mapIndexed { i, e -> PlTile("p" + i, e.key, e.value.size.toString() + " Songs", e.value.firstOrNull()?.thumbnail ?: "") }
                             LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
+                                columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
                                 items(plItems, key = { it.id }) { item ->
-                                    PublicItemTile(
+                                    MetrolistPlaylistTile(
                                         item = item,
                                         onClick = {
                                             val idx = item.id.drop(1).toIntOrNull()

@@ -69,72 +69,31 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
 
     Box(Modifier.fillMaxSize().background(VBg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(12.dp)
-            ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { PlaylistViewerState.close() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = VText)
                 }
-                Text(
-                    title,
-                    color = VText,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = { musicViewModel.playPlaylistSongs(songs, 0, false) },
-                    enabled = songs.isNotEmpty(),
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = VText, contentColor = VBg)
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Playlist abspielen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Button(
-                    onClick = { musicViewModel.playPlaylistSongs(songs, 0, true) },
-                    enabled = songs.isNotEmpty(),
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = VBtn, contentColor = VText)
-                ) {
-                    Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Mix", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
             }
             val missing = songs.filter { it.id !in music.downloadedIds }
-            if (!isDl && missing.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { musicViewModel.downloadAll(missing) },
-                    enabled = music.isDownloadingId == null,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = VBtn, contentColor = VText)
-                ) {
-                    Icon(DownloadIcons.Download, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Alle herunterladen (${missing.size})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
+            val header: @Composable () -> Unit = {
+                PlaylistHeader(
+                    title = title, songs = songs, isDl = isDl,
+                    missingCount = missing.size, downloading = music.isDownloadingId != null,
+                    onPlay = { musicViewModel.playPlaylistSongs(songs, 0, false) },
+                    onShuffle = { musicViewModel.playPlaylistSongs(songs, 0, true) },
+                    onDownloadAll = { musicViewModel.downloadAll(missing) }
+                )
             }
-            Spacer(Modifier.height(8.dp))
             if (songs.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Keine Songs in dieser Playlist.", color = VMuted)
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    header()
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text("Keine Songs in dieser Playlist.", color = VMuted)
+                    }
                 }
             } else {
                 LazyColumn(Modifier.weight(1f)) {
+                    item { header() }
                     itemsIndexed(songs) { index, song ->
                         var menuOpen by remember { mutableStateOf(false) }
                         Row(
