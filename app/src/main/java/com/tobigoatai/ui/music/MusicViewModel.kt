@@ -869,12 +869,17 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
     private fun savedToSearchResult(song: SavedSong): SearchResult {
         val source = song.source?.takeIf { it.isNotBlank() } ?: when {
+            song.id.startsWith("ytmusic_") -> "YouTube Music"
             song.id.startsWith("youtube_") -> "YouTube"
             song.id.startsWith("jamendo_") -> "Jamendo"
             else -> "Audius"
         }
         val youtubeId = song.youtubeVideoId?.takeIf { it.isNotBlank() }
-            ?: if (source == "YouTube") song.id.removePrefix("youtube_") else null
+            ?: when (source) {
+                "YouTube" -> song.id.removePrefix("youtube_")
+                "YouTube Music" -> song.id.removePrefix("ytmusic_")
+                else -> null
+            }
         val audioUrl = song.audioUrl?.takeIf { it.isNotBlank() }
             ?: if (source == "Audius") "$audiusApi/tracks/${song.id}/stream?app_name=TobiGOATai" else null
         return SearchResult(
@@ -1083,7 +1088,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         if (yc.responseCode !in 200..299) {
                             val c = yc.responseCode
                             yc.disconnect()
-                            throw Exception("Download nicht möglich (HTTP $c).")
+                            throw Exception("Download nicht möglich (HTTP $c, YouTube $vid).")
                         }
                         yc.inputStream.use { input ->
                             FileOutputStream(file).use { output -> input.copyTo(output) }
@@ -1106,7 +1111,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         val errorStream = connection.errorStream
                         val errorText = errorStream?.bufferedReader()?.readText() ?: ""
                         connection.disconnect()
-                        throw Exception("Download nicht möglich (HTTP $code). $errorText")
+                        throw Exception("Download nicht möglich (HTTP $code, ${song.source}). $errorText")
                     }
                     connection.inputStream.use { input ->
                         FileOutputStream(file).use { output ->
