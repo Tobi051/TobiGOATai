@@ -67,7 +67,9 @@ data class MusicUiState(
     val videoOnly: Boolean = false,
     val musicOnly: Boolean = false,
     val recommendations: List<SearchResult> = emptyList(),
-    val isLoadingRecommendations: Boolean = false
+    val isLoadingRecommendations: Boolean = false,
+    val sleepTimerEndsAt: Long? = null,
+    val sleepAfterSong: Boolean = false
 )
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _showSongSearch = MutableStateFlow(false)
@@ -103,7 +105,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
-                    playNext()
+                    if (_uiState.value.sleepAfterSong) {
+                        _uiState.value = _uiState.value.copy(sleepAfterSong = false, isPlaying = false)
+                        de.du.tobigoatai.UsageTracker.setMusicPlaying(false)
+                    } else {
+                        playNext()
+                    }
                 }
             }
 
@@ -1057,6 +1064,55 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(isPlaying = false)
                 .also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }
         }
+    }
+    private var sleepJob: kotlinx.coroutines.Job? = null
+    fun setSleepTimer(minutes: Int?, afterSong: Boolean = false) {
+        sleepJob?.cancel()
+        sleepJob = null
+        if (afterSong) {
+            _uiState.value = _uiState.value.copy(sleepTimerEndsAt = null, sleepAfterSong = true)
+            return
+        }
+        if (minutes == null) {
+            _uiState.value = _uiState.value.copy(sleepTimerEndsAt = null, sleepAfterSong = false)
+            return
+        }
+        val total = minutes * 60_000L
+        _uiState.value = _uiState.value.copy(
+            sleepTimerEndsAt = System.currentTimeMillis() + total,
+            sleepAfterSong = false
+        )
+        sleepJob = viewModelScope.launch {
+            delay(total)
+            exoPlayer.pause()
+            _uiState.value = _uiState.value.copy(isPlaying = false, sleepTimerEndsAt = null)
+            de.du.tobigoatai.UsageTracker.setMusicPlaying(false)
+        }
+    }
+    fun playQueueIndex(index: Int) {
+        if (index in _uiState.value.queue.indices) playFromQueue(index)
+    }
+    fun removeFromQueue(index: Int) {
+        val st = _uiState.value
+        if (index !in st.queue.indices || index == st.queueIndex) return
+        val newQueue = st.queue.toMutableList().also { it.removeAt(index) }
+        val newIndex = if (index < st.queueIndex) st.queueIndex - 1 else st.queueIndex
+        _uiState.value = st.copy(queue = newQueue, queueIndex = newIndex)
+    }
+    fun addToQueueNext(song: SearchResult) {
+        val st = _uiState.value
+        if (st.queue.isEmpty()) return
+        val current = st.queue.getOrNull(st.queueIndex)
+        if (current?.id == song.id) return
+        val list = st.queue.toMutableList()
+        val oldPos = list.indexOfFirst { it.id == song.id }
+        var curIdx = st.queueIndex
+        if (oldPos >= 0) {
+            list.removeAt(oldPos)
+            if (oldPos < curIdx) curIdx -= 1
+        }
+        list.add((curIdx + 1).coerceAtMost(list.size), song)
+        _uiState.value = st.copy(queue = list, queueIndex = curIdx)
     }
     fun playNext() {
         val state = _uiState.value

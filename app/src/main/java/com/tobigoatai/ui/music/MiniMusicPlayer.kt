@@ -1,5 +1,13 @@
 package com.tobigoatai.ui.music
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import de.du.tobigoatai.tr
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
@@ -27,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
@@ -47,6 +54,7 @@ fun MiniMusicPlayerBody(
 
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
     val lyricsEnabled = androidx.compose.ui.platform.LocalContext.current
         .getSharedPreferences("settings_prefs", 0).getBoolean("lyrics_enabled", true)
     var recordAngle by remember(currentSong.id) { mutableStateOf(0f) }
@@ -176,6 +184,22 @@ fun MiniMusicPlayerBody(
                         Icon(
                             Icons.Filled.Add,
                             contentDescription = tr("Zur Playlist hinzufügen"),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showQueue = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            QueueIcons.List,
+                            contentDescription = tr("Warteschlange"),
+                            tint = if (state.sleepTimerEndsAt != null || state.sleepAfterSong) {
+                                Color(0xFFB6F28B)
+                            } else {
+                                Color.White.copy(alpha = 0.8f)
+                            },
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -326,6 +350,105 @@ fun MiniMusicPlayerBody(
                 }
             }
         }
+    }
+
+    if (showQueue) {
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = (state.queueIndex - 2).coerceAtLeast(0)
+        )
+        val nowMs by produceState(System.currentTimeMillis()) {
+            while (true) {
+                value = System.currentTimeMillis()
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+        val ends = state.sleepTimerEndsAt
+        val timerLabel = when {
+            state.sleepAfterSong -> "Sleep-Timer: nach diesem Song"
+            ends != null -> "Sleep-Timer: noch " + (((ends - nowMs).coerceAtLeast(0L) / 60000L) + 1L) + " Min."
+            else -> "Sleep-Timer aus"
+        }
+        AlertDialog(
+            onDismissRequest = { showQueue = false },
+            title = { Text(tr("Warteschlange")) },
+            text = {
+                Column {
+                    Text(timerLabel, fontSize = 13.sp)
+                    Row {
+                        listOf(15, 30, 45, 60).forEach { min ->
+                            TextButton(
+                                onClick = { viewModel.setSleepTimer(min) },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) { Text("$min Min") }
+                        }
+                    }
+                    Row {
+                        TextButton(
+                            onClick = { viewModel.setSleepTimer(null, true) },
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) { Text("Song-Ende") }
+                        if (state.sleepTimerEndsAt != null || state.sleepAfterSong) {
+                            TextButton(
+                                onClick = { viewModel.setSleepTimer(null) },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) { Text("Timer aus") }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(state = listState, modifier = Modifier.heightIn(max = 340.dp)) {
+                        itemsIndexed(state.queue) { i, s ->
+                            val isCur = i == state.queueIndex
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.playQueueIndex(i) }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                AsyncImage(
+                                    model = s.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        s.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isCur) Color(0xFF4CAF50) else LocalContentColor.current,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        s.artist,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (!isCur) {
+                                    IconButton(
+                                        onClick = { viewModel.removeFromQueue(i) },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = "Entfernen",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showQueue = false }) { Text(tr("Schließen")) }
+            }
+        )
     }
 
     if (showPlaylistPicker) {
