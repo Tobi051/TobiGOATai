@@ -638,8 +638,10 @@ if (items.isEmpty() && !isLoading) {
                     var showHeart by remember { mutableStateOf(false) }
 
                     fun likeWithPop() {
-                        val wasLiked = musicState.likedSongs.any { it.youtubeVideoId == item.videoId || it.id == item.videoId }
-                        musicViewModel.toggleLike(
+                        val wasLiked = LikedVideosStore.isLiked(item.videoId)
+                        val musicLiked = musicState.likedSongs.any { it.youtubeVideoId == item.videoId || it.id == item.videoId }
+                        LikedVideosStore.toggle(item)
+                        if (musicLiked == wasLiked) musicViewModel.toggleLike(
                             SearchResult(
                                 id = item.videoId,
                                 title = item.title.ifBlank { item.artist },
