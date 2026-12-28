@@ -104,5 +104,7 @@ fun UsageScreenContent() {
                 }
             }
         }
+
+        com.tobigoatai.ui.music.ListeningStatsCards(androidx.lifecycle.viewmodel.compose.viewModel())
     }
 }

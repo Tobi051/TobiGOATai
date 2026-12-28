@@ -6,17 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -38,12 +34,8 @@ data class PlayEntry(
     )
 }
 
-private val TextMain = Color(0xFFF4F4F8)
-private val TextDim = Color(0xFF9A9AA8)
-private val Chip = Color(0xFF262633)
-
 @Composable
-fun ListeningStatsScreen(vm: MusicViewModel) {
+fun ListeningStatsCards(vm: MusicViewModel) {
     val history by vm.history.collectAsState()
     var range by remember { mutableStateOf(1) }
     val now = System.currentTimeMillis()
@@ -55,69 +47,70 @@ fun ListeningStatsScreen(vm: MusicViewModel) {
     val items = history.filter { it.ts >= from }
     val topSongs = items.groupBy { it.id }.values.sortedByDescending { it.size }.take(10)
     val topArtists = items.groupBy { it.artist }.entries.sortedByDescending { it.value.size }.take(10)
-    val recent = items.asReversed().take(30)
+    val recent = items.asReversed().take(15)
     val labels = listOf("Woche", "Monat", "Gesamt")
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Hörverlauf", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 labels.forEachIndexed { i, l ->
                     Box(
                         Modifier.clip(RoundedCornerShape(16.dp))
-                            .background(if (range == i) Chip else Color.Transparent)
+                            .background(
+                                if (range == i) MaterialTheme.colorScheme.secondaryContainer
+                                else androidx.compose.ui.graphics.Color.Transparent
+                            )
                             .clickable { range = i }
                             .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(l, color = if (range == i) TextMain else TextDim,
-                            style = MaterialTheme.typography.labelLarge)
-                    }
+                    ) { Text(l, style = MaterialTheme.typography.labelLarge) }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                items.size.toString() + " Wiedergaben · " + items.map { it.id }.distinct().size +
-                    " Songs · " + items.map { it.artist }.distinct().size + " Künstler",
-                color = TextDim, style = MaterialTheme.typography.bodySmall
-            )
-        }
-        if (items.isEmpty()) {
-            item {
-                Text("Noch nichts gehört. Ein Song zählt nach 30 Sekunden.",
-                    color = TextDim, modifier = Modifier.padding(top = 24.dp))
-            }
-        } else {
-            item { StatHeader("Meistgespielte Songs") }
-            items(topSongs, key = { "s" + it.first().id }) { g ->
-                StatSongRow(g.last(), g.size.toString() + "x", vm)
-            }
-            item { StatHeader("Meistgespielte Künstler") }
-            items(topArtists, key = { "a" + it.key }) { en ->
-                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(en.key, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(en.value.size.toString() + "x", color = TextDim,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            item { StatHeader("Zuletzt gehört") }
-            items(recent, key = { "r" + it.ts }) { e ->
-                val mins = ((now - e.ts) / 60000L).coerceAtLeast(0L)
-                val ago = when {
-                    mins < 60 -> "vor " + mins + " Min."
-                    mins < 1440 -> "vor " + (mins / 60) + " Std."
-                    else -> "vor " + (mins / 1440) + " Tg."
-                }
-                StatSongRow(e, ago, vm)
+            if (items.isEmpty()) {
+                Text("Noch nichts gehört. Ein Song zählt nach 30 Sekunden.")
+            } else {
+                Text(
+                    items.size.toString() + " Wiedergaben · " + items.map { it.id }.distinct().size +
+                        " Songs · " + items.map { it.artist }.distinct().size + " Künstler"
+                )
             }
         }
     }
-}
-
-@Composable
-private fun StatHeader(text: String) {
-    Text(text, color = TextMain, fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = 22.dp, bottom = 6.dp))
+    if (items.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Meistgespielte Songs", style = MaterialTheme.typography.titleMedium)
+                topSongs.forEach { g -> StatSongRow(g.last(), g.size.toString() + "x", vm) }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Meistgespielte Künstler", style = MaterialTheme.typography.titleMedium)
+                topArtists.forEach { en ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(en.key, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        Text(en.value.size.toString() + "x",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Zuletzt gehört", style = MaterialTheme.typography.titleMedium)
+                recent.forEach { e ->
+                    val mins = ((now - e.ts) / 60000L).coerceAtLeast(0L)
+                    val ago = when {
+                        mins < 60 -> "vor " + mins + " Min."
+                        mins < 1440 -> "vor " + (mins / 60) + " Std."
+                        else -> "vor " + (mins / 1440) + " Tg."
+                    }
+                    StatSongRow(e, ago, vm)
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -126,7 +119,7 @@ private fun StatSongRow(e: PlayEntry, right: String, vm: MusicViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(56.dp).combinedClickable(
+        modifier = Modifier.fillMaxWidth().height(52.dp).combinedClickable(
             onClick = { vm.playPlaylistSongs(listOf(e.toSaved()), 0, false) },
             onLongClick = { menuOpen = true }
         )
@@ -143,14 +136,16 @@ private fun StatSongRow(e: PlayEntry, right: String, vm: MusicViewModel) {
         }
         AsyncImage(
             model = e.thumbnail, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(6.dp))
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
         )
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(e.title, color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium)
-            Text(e.artist, color = TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(e.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall)
         }
-        Text(right, color = TextDim, style = MaterialTheme.typography.labelMedium)
+        Text(right, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium)
     }
 }
