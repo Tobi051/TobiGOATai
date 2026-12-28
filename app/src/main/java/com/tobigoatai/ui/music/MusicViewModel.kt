@@ -138,6 +138,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     durationMs = if (duration > 0) duration else 0L
                 )
                 val curId = _uiState.value.currentPlayingId
+                trackListening(curId, if (duration > 0) duration else 0L)
                 if (curId != null && curId == lastPlayRequestId) {
                     val progressed = position > 1500 || exoPlayer.isPlaying
                     if (!progressed && System.currentTimeMillis() - lastPlayRequestAt > 6000) {
@@ -842,6 +843,37 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _history = kotlinx.coroutines.flow.MutableStateFlow(loadHistory())
+    val history: kotlinx.coroutines.flow.StateFlow<List<PlayEntry>> = _history
+    private var trackedId: String? = null
+    private var trackedMs = 0L
+    private var trackedCounted = false
+    private fun loadHistory(): List<PlayEntry> = try {
+        val json = getApplication<android.app.Application>()
+            .getSharedPreferences("listen_history", 0).getString("plays", null)
+        if (json.isNullOrBlank()) emptyList()
+        else gson.fromJson(json, Array<PlayEntry>::class.java).toList()
+    } catch (e: Throwable) { emptyList() }
+    private fun trackListening(curId: String?, durationMs: Long) {
+        if (curId != trackedId) { trackedId = curId; trackedMs = 0L; trackedCounted = false }
+        if (trackedCounted && exoPlayer.currentPosition < 1500) { trackedMs = 0L; trackedCounted = false }
+        if (curId == null || trackedCounted || !exoPlayer.isPlaying) return
+        trackedMs += 500
+        val need = if (durationMs > 0) minOf(30000L, durationMs / 2) else 30000L
+        if (trackedMs < need) return
+        val s = _uiState.value.queue.firstOrNull { it.id == curId } ?: return
+        trackedCounted = true
+        val yt = s.youtubeVideoId != null || s.source == "YouTube"
+        val entry = PlayEntry(
+            id = s.id, title = s.title, artist = s.artist, thumbnail = s.thumbnail,
+            downloadUrl = s.downloadUrl, audioUrl = if (yt) null else s.audioUrl,
+            source = s.source, youtubeVideoId = s.youtubeVideoId, ts = System.currentTimeMillis()
+        )
+        val list = (_history.value + entry).takeLast(5000)
+        _history.value = list
+        getApplication<android.app.Application>().getSharedPreferences("listen_history", 0)
+            .edit().putString("plays", gson.toJson(list)).apply()
+    }
     fun play(song: SearchResult) {
         notePlayed(song)
         if (song.source == "YouTube") { exoPlayer.pause(); _uiState.value = _uiState.value.copy(isPlaying = false).also { de.du.tobigoatai.UsageTracker.setMusicPlaying(false) }

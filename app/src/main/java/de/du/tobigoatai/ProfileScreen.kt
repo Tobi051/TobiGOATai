@@ -477,11 +477,11 @@ fun ProfileScreen(viewModel: ChatViewModel) {
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall,
             color = Color(0xFF9A9AA8), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         val navIcons = listOf(Icons.Default.VideoLibrary, Icons.Default.MusicNote, Icons.Default.QueueMusic)
-        val navLabels = listOf(tr("Gelikte Videos"), tr("Gelikte Songs"), "Playlists")
+        val navLabels = listOf(tr("Gelikte Videos"), tr("Gelikte Songs"), "Playlists", "Verlauf")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
             navLabels.forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).clickable { tab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(navIcons[index], label,
+                    Icon(navIcons.getOrNull(index) ?: androidx.compose.material.icons.Icons.Filled.DateRange, label,
                         tint = if (tab == index) Color(0xFFF4F4F8) else Color(0xFF9A9AA8),
                         modifier = Modifier.size(22.dp))
                     Text(label, style = MaterialTheme.typography.labelSmall,
@@ -495,6 +495,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF262633)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
+                3 -> com.tobigoatai.ui.music.ListeningStatsScreen(musicViewModel)
                 0 -> LikedVideosProfileScreen(viewModel)
                 1 -> {
                     val errCtx = androidx.compose.ui.platform.LocalContext.current
