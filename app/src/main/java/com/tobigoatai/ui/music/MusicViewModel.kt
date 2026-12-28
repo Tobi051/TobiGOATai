@@ -1,4 +1,7 @@
 package com.tobigoatai.ui.music
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.withLock
@@ -1215,6 +1218,25 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             // Download bleibt trotzdem erhalten
         }
+    }
+    init {
+        viewModelScope.launch {
+            _uiState.map { it.isDownloadingId != null }.distinctUntilChanged().collectLatest { active ->
+                if (active) {
+                    setDownloadService(true)
+                } else {
+                    kotlinx.coroutines.delay(2500)
+                    setDownloadService(false)
+                }
+            }
+        }
+    }
+    private fun setDownloadService(on: Boolean) {
+        val app = getApplication<android.app.Application>()
+        try {
+            val i = android.content.Intent(app, de.du.tobigoatai.DownloadKeepAliveService::class.java)
+            if (on) androidx.core.content.ContextCompat.startForegroundService(app, i) else app.stopService(i)
+        } catch (e: Exception) { }
     }
     fun downloadSaved(song: SavedSong) { download(savedToSearchResult(song)) }
     fun deleteDownload(id: String) {
