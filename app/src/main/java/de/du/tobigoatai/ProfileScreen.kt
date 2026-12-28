@@ -497,6 +497,10 @@ fun ProfileScreen(viewModel: ChatViewModel) {
             when (tab) {
                 0 -> LikedVideosProfileScreen(viewModel)
                 1 -> {
+                    val errCtx = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.runtime.LaunchedEffect(music.error) {
+                        music.error?.let { android.widget.Toast.makeText(errCtx, it, android.widget.Toast.LENGTH_LONG).show() }
+                    }
                     val songRows = music.likedSongs.map { sg ->
                         ProfileSong(sg.id, sg.title, sg.artist, sg.thumbnail ?: "")
                     }
