@@ -1142,6 +1142,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (st.queue.any { it.id == song.id }) return
         _uiState.value = st.copy(queue = st.queue + song)
     }
+    fun queueNextSaved(song: SavedSong) {
+        if (_uiState.value.queue.isEmpty()) playPlaylistSongs(listOf(song), 0, false)
+        else addToQueueNext(savedToSearchResult(song))
+    }
+    fun queueEndSaved(song: SavedSong) {
+        if (_uiState.value.queue.isEmpty()) playPlaylistSongs(listOf(song), 0, false)
+        else addToQueueEnd(savedToSearchResult(song))
+    }
     fun playNext() {
         val state = _uiState.value
         if (state.queueIndex + 1 < state.queue.size) {

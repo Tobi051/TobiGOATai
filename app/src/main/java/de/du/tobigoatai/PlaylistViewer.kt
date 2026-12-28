@@ -1,5 +1,6 @@
 package de.du.tobigoatai
 
+import androidx.compose.foundation.combinedClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ object PlaylistViewerState {
     fun close() { title = null }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
     val title = PlaylistViewerState.title ?: return
@@ -134,14 +136,28 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
             } else {
                 LazyColumn(Modifier.weight(1f)) {
                     itemsIndexed(songs) { index, song ->
+                        var menuOpen by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { musicViewModel.playPlaylistSongs(songs, index, false) }
+                                .combinedClickable(
+                                    onClick = { musicViewModel.playPlaylistSongs(songs, index, false) },
+                                    onLongClick = { menuOpen = true }
+                                )
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .height(56.dp)
                         ) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Als Nächstes spielen") },
+                                    onClick = { menuOpen = false; musicViewModel.queueNextSaved(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Ans Ende der Warteschlange") },
+                                    onClick = { menuOpen = false; musicViewModel.queueEndSaved(song) }
+                                )
+                            }
                             AsyncImage(
                                 model = song.thumbnail,
                                 contentDescription = null,

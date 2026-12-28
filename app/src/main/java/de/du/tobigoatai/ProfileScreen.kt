@@ -537,7 +537,9 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                             onShareClick = { shareSong = it },
                             onDownloadClick = { ps -> music.likedSongs.firstOrNull { it.id == ps.id }?.let { musicViewModel.downloadSaved(it) } },
                             downloadedIds = music.downloadedIds,
-                            busyId = music.isDownloadingId
+                            busyId = music.isDownloadingId,
+                            onQueueNext = { ps -> music.likedSongs.firstOrNull { it.id == ps.id }?.let { musicViewModel.queueNextSaved(it) } },
+                            onQueueEnd = { ps -> music.likedSongs.firstOrNull { it.id == ps.id }?.let { musicViewModel.queueEndSaved(it) } }
                         )
                     }
                 }

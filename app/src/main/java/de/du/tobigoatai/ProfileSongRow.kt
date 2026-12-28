@@ -1,5 +1,12 @@
 package de.du.tobigoatai
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +52,9 @@ fun LazyGridScope.profileSongRows(
     onShareClick: (ProfileSong) -> Unit,
     onDownloadClick: ((ProfileSong) -> Unit)? = null,
     downloadedIds: Set<String> = emptySet(),
-    busyId: String? = null
+    busyId: String? = null,
+    onQueueNext: ((ProfileSong) -> Unit)? = null,
+    onQueueEnd: ((ProfileSong) -> Unit)? = null
 ) {
     items(
         items = songs,
@@ -59,11 +68,14 @@ fun LazyGridScope.profileSongRows(
             onShareClick = { onShareClick(song) },
             onDownloadClick = onDownloadClick?.let { cb -> { cb(song) } },
             isDownloaded = song.id in downloadedIds,
-            isBusy = busyId == song.id
+            isBusy = busyId == song.id,
+            onQueueNext = onQueueNext?.let { cb -> { cb(song) } },
+            onQueueEnd = onQueueEnd?.let { cb -> { cb(song) } }
         )
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ProfileSongRow(
     song: ProfileSong,
@@ -73,15 +85,30 @@ fun ProfileSongRow(
     onDownloadClick: (() -> Unit)? = null,
     isDownloaded: Boolean = false,
     isBusy: Boolean = false,
+    onQueueNext: (() -> Unit)? = null,
+    onQueueEnd: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onQueueNext != null || onQueueEnd != null) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Als Nächstes spielen") },
+                    onClick = { menuOpen = false; onQueueNext?.invoke() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Ans Ende der Warteschlange") },
+                    onClick = { menuOpen = false; onQueueEnd?.invoke() }
+                )
+            }
+        }
         AsyncImage(
             model = song.coverUrl,
             contentDescription = null,
