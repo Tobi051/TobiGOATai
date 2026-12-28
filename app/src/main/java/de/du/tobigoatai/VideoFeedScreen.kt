@@ -88,7 +88,8 @@ data class VideoItem(
 
 @Composable
 fun VideoFeedScreen(musicViewModel: MusicViewModel) {
-val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kERWUPiqqLjT-6NcMS0B-bc9do", "AIzaSyCAvs_39tLdQxISIvilC7CzZls02TSd5Yc", "AIzaSyAOdlCzQGTQo48ZLfaWOqnjU7XglA5Z7cU"); var keyIndex = 0; var apiKey = apiKeys[keyIndex]
+val apiKeys = listOf("server")
+val apiKey: String = "server"
     val context = LocalContext.current
     remember { LikedVideosStore.init(context); true }
     remember {
@@ -210,9 +211,19 @@ val apiKeys = listOf("AIzaSyC1Ox7-b7jlFWpQ-UND8-VvvwgZ-bJsUTk", "AIzaSyDhbQL_3kE
     }
 
     fun fetchJson(url: String): Pair<Int, String> {
-        val conn = URL(url).openConnection() as HttpURLConnection
-conn.connectTimeout = 15000
-conn.readTimeout = 15000
+        var target = url
+        val ytBase = "https://www.googleapis.com/youtube/v3/"
+        if (url.startsWith(ytBase)) {
+            val rest = url.removePrefix(ytBase)
+            val endpoint = rest.substringBefore("?")
+            val query = rest.substringAfter("?", "").split("&").filter { it.isNotEmpty() && !it.startsWith("key=") }.joinToString("&")
+            target = ServerApi.baseUrl + "/api/yt/" + endpoint + (if (query.isNotEmpty()) "?" + query else "")
+        }
+        val conn = URL(target).openConnection() as HttpURLConnection
+        conn.connectTimeout = 70000
+        conn.readTimeout = 70000
+        val tk = ServerApi.authToken
+        if (tk != null) conn.setRequestProperty("Authorization", "Bearer " + tk)
         conn.connect()
         val code = conn.responseCode
         val stream = if (code == 200) conn.inputStream else conn.errorStream
