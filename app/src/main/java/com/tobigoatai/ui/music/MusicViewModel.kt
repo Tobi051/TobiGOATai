@@ -1,4 +1,5 @@
 package com.tobigoatai.ui.music
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1216,6 +1217,29 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun downloadSaved(song: SavedSong) { download(savedToSearchResult(song)) }
+    fun deleteDownload(id: String) {
+        File(musicDir, "$id.mp3").delete()
+        downloadedSongs.removeAll { it.id == id }
+        saveDownloads(getApplication(), downloadedSongs)
+        _uiState.value = _uiState.value.copy(
+            downloadedIds = downloadedSongs.filter { File(musicDir, "${it.id}.mp3").exists() }.map { it.id }.toSet(),
+            downloadedSongs = downloadedSongs.toList()
+        )
+        val token = de.du.tobigoatai.feedToken(getApplication())
+        if (token.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try { de.du.tobigoatai.DownloadsApi.remove(token, id) } catch (e: Exception) { }
+        }
+    }
+    fun downloadAll(songs: List<SavedSong>) {
+        viewModelScope.launch {
+            for (s in songs) {
+                if (File(musicDir, "${s.id}.mp3").exists()) continue
+                download(savedToSearchResult(s))
+                _uiState.first { it.isDownloadingId == null }
+            }
+        }
+    }
     fun toggleLike(song: SearchResult) {
         val saved = savedSong(song)
         scheduleRecommendationRefresh()

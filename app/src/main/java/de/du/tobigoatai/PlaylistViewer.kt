@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +29,7 @@ import coil.compose.AsyncImage
 import com.tobigoatai.ui.music.MiniMusicPlayer
 import com.tobigoatai.ui.music.MusicViewModel
 import com.tobigoatai.ui.music.SavedSong
+import com.tobigoatai.ui.music.DownloadIcons
 
 private val VBg = Color(0xFF0B0B10)
 private val VText = Color(0xFFF4F4F8)
@@ -45,8 +48,22 @@ object PlaylistViewerState {
 @Composable
 fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
     val title = PlaylistViewerState.title ?: return
-    val songs = PlaylistViewerState.songs
+    val music by musicViewModel.uiState.collectAsState()
+    val isDl = title == "Downloads"
+    val songs = if (isDl) music.downloadedSongs else PlaylistViewerState.songs
     BackHandler { PlaylistViewerState.close() }
+    var delSong by remember { mutableStateOf<SavedSong?>(null) }
+    delSong?.let { dsg ->
+        AlertDialog(
+            onDismissRequest = { delSong = null },
+            title = { Text("Download löschen?") },
+            text = { Text(dsg.title) },
+            confirmButton = {
+                TextButton(onClick = { musicViewModel.deleteDownload(dsg.id); delSong = null }) { Text("Löschen") }
+            },
+            dismissButton = { TextButton(onClick = { delSong = null }) { Text("Abbrechen") } }
+        )
+    }
 
     Box(Modifier.fillMaxSize().background(VBg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -94,6 +111,21 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                     Text("Mix", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            val missing = songs.filter { it.id !in music.downloadedIds }
+            if (!isDl && missing.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { musicViewModel.downloadAll(missing) },
+                    enabled = music.isDownloadingId == null,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = VBtn, contentColor = VText)
+                ) {
+                    Icon(DownloadIcons.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Alle herunterladen (${missing.size})", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             if (songs.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -135,6 +167,35 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            if (!(isDl && song.id in music.downloadedIds)) {
+                                val done = song.id in music.downloadedIds
+                                val busy = music.isDownloadingId == song.id
+                                IconButton(
+                                    onClick = { if (!done && !busy) musicViewModel.downloadSaved(song) },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(36.dp).clip(CircleShape).background(if (done) Color.White else VBtn),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        when {
+                                            busy -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                                            done -> Icon(Icons.Filled.Check, contentDescription = "Geladen", tint = Color.Black, modifier = Modifier.size(20.dp))
+                                            else -> Icon(DownloadIcons.Download, contentDescription = "Herunterladen: ${song.title}", tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            if (isDl) {
+                                IconButton(onClick = { delSong = song }, modifier = Modifier.size(44.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(36.dp).clip(CircleShape).background(VBtn),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Löschen: ${song.title}", tint = Color.White, modifier = Modifier.size(20.dp))
+                                    }
+                                }
                             }
                             IconButton(
                                 onClick = { musicViewModel.playPlaylistSongs(songs, index, false) },
