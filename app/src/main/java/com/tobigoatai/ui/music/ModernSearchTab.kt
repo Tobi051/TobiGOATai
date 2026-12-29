@@ -1,4 +1,7 @@
 package com.tobigoatai.ui.music
+import de.du.tobigoatai.lc
+import de.du.tobigoatai.fg
+import de.du.tobigoatai.inv
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.DropdownMenu
@@ -47,16 +50,16 @@ import androidx.compose.ui.platform.LocalContext
 import de.du.tobigoatai.LikedVideosStore
 import de.du.tobigoatai.VideoItem
 
-private val Ink = Color(0xFFF8FAFC)
-private val Paper = Color(0xFF050507)
-private val Ash = Color(0xFF7C8296)
-private val Line = Color(0x12FFFFFF)
-private val Card = Color(0xFF0F1117)
-private val CardHover = Color(0xFF161922)
-private val Accent = Color(0xFF14B8A6)
-private val TealSoft = Color(0x2414B8A6)
-private val BlueSoft = Color(0x243B82F6)
-private val BlueText = Color(0xFF60A5FA)
+private val Ink: androidx.compose.ui.graphics.Color get() = lc(0xFFF8FAFC)
+private val Paper: androidx.compose.ui.graphics.Color get() = lc(0xFF050507)
+private val Ash: androidx.compose.ui.graphics.Color get() = lc(0xFF7C8296)
+private val Line: androidx.compose.ui.graphics.Color get() = lc(0x12FFFFFF)
+private val Card: androidx.compose.ui.graphics.Color get() = lc(0xFF0F1117)
+private val CardHover: androidx.compose.ui.graphics.Color get() = lc(0xFF161922)
+private val Accent: androidx.compose.ui.graphics.Color get() = lc(0xFF14B8A6)
+private val TealSoft: androidx.compose.ui.graphics.Color get() = lc(0x2414B8A6)
+private val BlueSoft: androidx.compose.ui.graphics.Color get() = lc(0x243B82F6)
+private val BlueText: androidx.compose.ui.graphics.Color get() = lc(0xFF60A5FA)
 
 @Composable
 fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
@@ -125,11 +128,11 @@ private fun Header(state: MusicUiState) {
         Box(
             Modifier.height(34.dp).clip(RoundedCornerShape(50))
                 .background(if (hasResults) TealSoft else Card)
-                .border(1.dp, if (hasResults) Color(0x5914B8A6) else Line, RoundedCornerShape(50))
+                .border(1.dp, if (hasResults) lc(0x5914B8A6) else Line, RoundedCornerShape(50))
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("${state.results.size}", color = if (hasResults) Color(0xFF2DD4BF) else Ash, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("${state.results.size}", color = if (hasResults) lc(0xFF2DD4BF) else Ash, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -140,8 +143,8 @@ private fun SearchField(state: MusicUiState, viewModel: MusicViewModel, kb: andr
     Row(
         Modifier.fillMaxWidth().height(46.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) Color(0xFF13161F) else Card)
-            .border(1.dp, if (focused) Color(0x8C14B8A6) else Line, RoundedCornerShape(14.dp))
+            .background(if (focused) lc(0xFF13161F) else Card)
+            .border(1.dp, if (focused) lc(0x8C14B8A6) else Line, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -158,7 +161,7 @@ private fun SearchField(state: MusicUiState, viewModel: MusicViewModel, kb: andr
             modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
         )
         Box(
-            Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF))
+            Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(lc(0x14FFFFFF))
                 .clickable { viewModel.clearSearch() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Rounded.Close, "Alles löschen", tint = Ash, modifier = Modifier.size(13.dp)) }
@@ -178,7 +181,7 @@ private fun FilterRow(state: MusicUiState, viewModel: MusicViewModel) {
 @Composable
 private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) Accent else Card, label = "pill")
-    val fg by animateColorAsState(if (selected) Color(0xFF041311) else Ash, label = "pillfg")
+    val fg by animateColorAsState(if (selected) lc(0xFF041311) else Ash, label = "pillfg")
     Box(
         modifier.clip(RoundedCornerShape(50)).background(bg)
             .border(1.dp, if (selected) Color.Transparent else Line, RoundedCornerShape(50))
@@ -231,7 +234,7 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
         if (isVideo) {
             Box(
                 Modifier.width(98.dp).height(58.dp)
-                    .clip(RoundedCornerShape(11.dp)).background(Color(0xFF141720))
+                    .clip(RoundedCornerShape(11.dp)).background(lc(0xFF141720))
             ) {
                 AsyncImage(
                     model = song.thumbnail, contentDescription = song.title,
@@ -242,13 +245,13 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
                 Box(
                     Modifier.align(Alignment.Center).width(34.dp).height(23.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xE00A0A0C))
+                        .background(lc(0xE00A0A0C))
                         .border(1.5.dp, Color.White, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(15.dp)) }
             }
         } else {
-            Box(Modifier.size(58.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF181B24))) {
+            Box(Modifier.size(58.dp).clip(RoundedCornerShape(11.dp)).background(lc(0xFF181B24))) {
                 AsyncImage(
                     model = song.thumbnail, contentDescription = song.title,
                     contentScale = ContentScale.Crop,
@@ -269,9 +272,9 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (isVideo) {
-                    Badge(if (song.source == "YouTube") "YouTube" else song.source, Color(0x17FFFFFF), Color(0xFFE2E8F0))
+                    Badge(if (song.source == "YouTube") "YouTube" else song.source, lc(0x17FFFFFF), lc(0xFFE2E8F0))
                 } else {
-                    Badge(song.source, TealSoft, Color(0xFF2DD4BF))
+                    Badge(song.source, TealSoft, lc(0xFF2DD4BF))
                 }
                 if (song.id in state.downloadedIds) {
                     Badge("Offline", BlueSoft, BlueText)
@@ -286,14 +289,14 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
             val busy = state.isDownloadingId == song.id
             Box(
                 Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (done) Color.White else Color(0x0AFFFFFF))
-                    .border(1.dp, if (done) Color.White else Line, RoundedCornerShape(9.dp))
+                    .background(if (done) fg() else lc(0x0AFFFFFF))
+                    .border(1.dp, if (done) fg() else Line, RoundedCornerShape(9.dp))
                     .clickable(enabled = !done && !busy) { viewModel.download(song) },
                 contentAlignment = Alignment.Center
             ) {
                 when {
                     busy -> CircularProgress()
-                    done -> Icon(Icons.Rounded.Check, "Geladen", tint = Color.Black, modifier = Modifier.size(17.dp))
+                    done -> Icon(Icons.Rounded.Check, "Geladen", tint = inv(), modifier = Modifier.size(17.dp))
                     else -> Icon(DownloadIcons.Download, "Download", tint = Ink, modifier = Modifier.size(20.dp))
                 }
             }
@@ -319,7 +322,7 @@ private fun Equalizer() {
                     tween(320 + i * 90, easing = LinearEasing), RepeatMode.Reverse
                 ), label = "bar$i"
             )
-            Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(fg()))
         }
     }
 }
@@ -358,14 +361,14 @@ private data class QuickCat(val label: String, val query: String, val color: Col
 @Composable
 private fun QuickSearches(viewModel: MusicViewModel) {
     val cats = listOf(
-        QuickCat("Lofi", "Lofi", Color(0xFFA855F7), Color(0x24A855F7), "\uD83C\uDFA7"),
-        QuickCat("Deutschrap", "Deutschrap", Accent, Color(0x2414B8A6), "\uD83C\uDF99\uFE0F"),
-        QuickCat("Charts", "Charts", Color(0xFF3B82F6), Color(0x243B82F6), "\uD83D\uDCC8"),
-        QuickCat("Jazz", "Jazz", Color(0xFFF59E0B), Color(0x24F59E0B), "\uD83C\uDFB7"),
-        QuickCat("Workout", "Workout", Color(0xFFF43F5E), Color(0x24F43F5E), "\uD83C\uDFCB\uFE0F"),
-        QuickCat("Chill", "Chill", Color(0xFF10B981), Color(0x2410B981), "\u2615"),
-        QuickCat("Piano", "Piano", Color(0xFF8B5CF6), Color(0x248B5CF6), "\uD83C\uDFB9"),
-        QuickCat("80er", "80er", Color(0xFFEC4899), Color(0x24EC4899), "\uD83D\uDCBF")
+        QuickCat("Lofi", "Lofi", lc(0xFFA855F7), lc(0x24A855F7), "\uD83C\uDFA7"),
+        QuickCat("Deutschrap", "Deutschrap", Accent, lc(0x2414B8A6), "\uD83C\uDF99\uFE0F"),
+        QuickCat("Charts", "Charts", lc(0xFF3B82F6), lc(0x243B82F6), "\uD83D\uDCC8"),
+        QuickCat("Jazz", "Jazz", lc(0xFFF59E0B), lc(0x24F59E0B), "\uD83C\uDFB7"),
+        QuickCat("Workout", "Workout", lc(0xFFF43F5E), lc(0x24F43F5E), "\uD83C\uDFCB\uFE0F"),
+        QuickCat("Chill", "Chill", lc(0xFF10B981), lc(0x2410B981), "\u2615"),
+        QuickCat("Piano", "Piano", lc(0xFF8B5CF6), lc(0x248B5CF6), "\uD83C\uDFB9"),
+        QuickCat("80er", "80er", lc(0xFFEC4899), lc(0x24EC4899), "\uD83D\uDCBF")
     )
     Column {
         Text("SCHNELL SUCHEN", color = Ash, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, modifier = Modifier.padding(vertical = 6.dp))
@@ -392,7 +395,7 @@ private fun QuickCard(c: QuickCat, modifier: Modifier, viewModel: MusicViewModel
             Text(c.icon, fontSize = 15.sp)
         }
         Spacer(Modifier.width(11.dp))
-        Text(c.label, color = Color(0xFFE2E8F0), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(c.label, color = lc(0xFFE2E8F0), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -412,7 +415,7 @@ private fun MessageCard(title: String, body: String?, action: String?, onClick: 
             Box(
                 Modifier.clip(RoundedCornerShape(50)).background(Accent).clickable { onClick() }
                     .padding(horizontal = 18.dp, vertical = 10.dp)
-            ) { Text(action, color = Color(0xFF041311), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(action, color = lc(0xFF041311), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -427,8 +430,8 @@ private fun LikeButton(song: SearchResult, state: MusicUiState, viewModel: Music
     else state.likedSongs.any { it.id == song.id }
     Box(
         Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (liked) Color(0x24F43F5E) else Color(0x0AFFFFFF))
-            .border(1.dp, if (liked) Color(0x66F43F5E) else Line, RoundedCornerShape(9.dp))
+            .background(if (liked) lc(0x24F43F5E) else lc(0x0AFFFFFF))
+            .border(1.dp, if (liked) lc(0x66F43F5E) else Line, RoundedCornerShape(9.dp))
             .clickable {
                 if (isVideo) {
                     LikedVideosStore.toggle(VideoItem(videoId, song.artist, "", ""))
@@ -441,7 +444,7 @@ private fun LikeButton(song: SearchResult, state: MusicUiState, viewModel: Music
         Icon(
             if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
             contentDescription = if (liked) "Like entfernen" else "Liksen",
-            tint = if (liked) Color(0xFFF43F5E) else Ash,
+            tint = if (liked) lc(0xFFF43F5E) else Ash,
             modifier = Modifier.size(17.dp)
         )
     }

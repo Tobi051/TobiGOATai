@@ -46,13 +46,13 @@ private fun ChatAvatar(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0xFF2A2A2A)),
+            .background(lc(0xFF2A2A2A)),
         contentAlignment = Alignment.Center
     ) {
         if (photoUrl.isNullOrBlank()) {
             Text(
                 text = name.take(1).uppercase(),
-                color = Color.White,
+                color = fg(),
                 fontWeight = FontWeight.Bold,
                 fontSize = (size.value * 0.42f).sp
             )
@@ -124,11 +124,11 @@ fun PrivateChatScreen(
         return
     }
 
-    val background = Color(0xFF000000)
-    val receivedColor = Color(0xFF262626)
+    val background = if (UiMode.light) Color.White else Color.Black
+    val receivedColor = lc(0xFF262626)
     val sentColor = themeColor("chat_out")
-    val fieldColor = Color(0xFF1C1C1C)
-    val muted = Color(0xFF9A9A9A)
+    val fieldColor = lc(0xFF1C1C1C)
+    val muted = lc(0xFF9A9A9A)
 
     BackHandler(onBack = onBack)
 
@@ -149,13 +149,13 @@ fun PrivateChatScreen(
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = tr("Zurück"),
-                    tint = Color.White
+                    tint = fg()
                 )
             }
             ChatAvatar(name, photoUrl, 42.dp, token)
             Text(
                 text = name,
-                color = Color.White,
+                color = fg(),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -166,20 +166,20 @@ fun PrivateChatScreen(
             Icon(
                 Icons.Default.Call,
                 contentDescription = tr("Anrufe noch nicht verfügbar"),
-                tint = Color.White,
+                tint = fg(),
                 modifier = Modifier.padding(horizontal = 10.dp).size(22.dp)
             )
             Icon(
                 Icons.Default.StarBorder,
                 contentDescription = tr("Markieren noch nicht verfügbar"),
-                tint = Color.White,
+                tint = fg(),
                 modifier = Modifier.padding(horizontal = 10.dp).size(22.dp)
             )
             IconButton(onClick = { showBackgroundSettings = true }) {
                 Icon(
                     Icons.Default.MoreVert,
                     contentDescription = tr("Chat-Einstellungen"),
-                    tint = Color.White,
+                    tint = fg(),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -188,8 +188,8 @@ fun PrivateChatScreen(
         if (loading) {
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                trackColor = Color(0xFF262626)
+                color = fg(),
+                trackColor = lc(0xFF262626)
             )
         }
 
@@ -209,12 +209,12 @@ fun PrivateChatScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF2A2320))
+                    .background(lc(0xFF2A2320))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = errorMessage,
-                    color = Color(0xFFD8C3A5),
+                    color = lc(0xFFD8C3A5),
                     fontSize = 13.sp
                 )
             }
@@ -292,7 +292,7 @@ fun PrivateChatScreen(
                                 } else {
                                     Text(
                                         text = message.text,
-                                        color = Color.White,
+                                        color = fg(),
                                         fontSize = 15.sp,
                                         modifier = Modifier.padding(
                                             end = if (message.timeLabel.isNotBlank()) 42.dp else 0.dp
@@ -301,7 +301,7 @@ fun PrivateChatScreen(
                                     if (message.timeLabel.isNotBlank()) {
                                         Text(
                                             text = message.timeLabel,
-                                            color = Color.White.copy(alpha = 0.45f),
+                                            color = fg().copy(alpha = 0.45f),
                                             fontSize = 9.sp,
                                             modifier = Modifier.align(Alignment.BottomEnd)
                                         )
@@ -330,7 +330,7 @@ fun PrivateChatScreen(
                 Icon(
                     Icons.Default.CameraAlt,
                     contentDescription = tr("Kamera noch nicht verfügbar"),
-                    tint = Color.White,
+                    tint = fg(),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -343,7 +343,7 @@ fun PrivateChatScreen(
                     .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(fieldColor)
-                    .border(1.dp, Color(0xFF4A4A4A), RoundedCornerShape(24.dp))
+                    .border(1.dp, lc(0xFF4A4A4A), RoundedCornerShape(24.dp))
                     .padding(start = 6.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -354,15 +354,15 @@ fun PrivateChatScreen(
                     modifier = Modifier.weight(1f),
                     maxLines = 4,
                     colors = TextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = fg(),
+                        unfocusedTextColor = fg(),
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
                         disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         disabledIndicatorColor = Color.Transparent,
-                        cursorColor = Color.White
+                        cursorColor = fg()
                     )
                 )
 
@@ -374,7 +374,7 @@ fun PrivateChatScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.Send,
                             contentDescription = tr("Senden"),
-                            tint = if (sending) muted else Color.White
+                            tint = if (sending) muted else fg()
                         )
                     }
                 } else {

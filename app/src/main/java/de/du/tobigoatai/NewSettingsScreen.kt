@@ -1,4 +1,5 @@
 package de.du.tobigoatai
+import androidx.compose.ui.graphics.luminance
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
@@ -25,12 +26,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val BgC = Color(0xFF0B0B10)
-private val CardC = Color(0xFF16161D)
-private val LineC = Color(0xFF262633)
-private val TextC = Color(0xFFF4F4F8)
-private val SubC = Color(0xFF9A9AAA)
-private val OffC = Color(0xFF3A3A46)
+private val lt: Boolean @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() > 0.5f
+private val BgC: Color @Composable get() = if (lt) Color(0xFFF4F4F8) else Color(0xFF0B0B10)
+private val CardC: Color @Composable get() = if (lt) Color(0xFFFFFFFF) else Color(0xFF16161D)
+private val LineC: Color @Composable get() = if (lt) Color(0xFFE2E2EA) else Color(0xFF262633)
+private val TextC: Color @Composable get() = if (lt) Color(0xFF14141A) else Color(0xFFF4F4F8)
+private val SubC: Color @Composable get() = if (lt) Color(0xFF5E5E6E) else Color(0xFF9A9AAA)
+private val OffC: Color @Composable get() = if (lt) Color(0xFFC9C9D4) else Color(0xFF3A3A46)
+private val violetC: Color @Composable get() = if (lt) Color(0xFF6D28D9) else Color(0xFFA78BFA)
+private val pinkC: Color @Composable get() = if (lt) Color(0xFFBE185D) else Color(0xFFF472B6)
+private val amberC: Color @Composable get() = if (lt) Color(0xFFB45309) else Color(0xFFFBBF24)
+private val tealC: Color @Composable get() = if (lt) Color(0xFF0F766E) else Color(0xFF2DD4BF)
+private val skyC: Color @Composable get() = if (lt) Color(0xFF0369A1) else Color(0xFF38BDF8)
+private val greenC: Color @Composable get() = if (lt) Color(0xFF15803D) else Color(0xFF4ADE80)
+private val redC: Color @Composable get() = if (lt) Color(0xFFDC2626) else Color(0xFFF87171)
+private val redSoftC: Color @Composable get() = if (lt) Color(0xFFB91C1C) else Color(0xFFFCA5A5)
+private val redBgC: Color @Composable get() = if (lt) Color(0xFFFEE2E2) else Color(0xFF2A1215)
+private val redLineC: Color @Composable get() = if (lt) Color(0xFFFCA5A5) else Color(0xFF7F1D1D)
+private val blueTxtC: Color @Composable get() = if (lt) Color(0xFF1D4ED8) else Color(0xFF93C5FD)
 
 private fun prefs(c: Context) = c.getSharedPreferences("settings_prefs", Context.MODE_PRIVATE)
 
@@ -181,7 +194,7 @@ fun NewSettingsScreen(
                 Text(userHandle, color = SubC, fontSize = 13.sp)
             }
             OutlinedButton(onClick = onEditProfile, shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0xFF3A3A4A)),
+                border = BorderStroke(1.dp, OffC),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TextC)) {
                 Text("Bearbeiten", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -192,7 +205,7 @@ fun NewSettingsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TobE", color = TextC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
-                Text("v $version", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text("v $version", color = blueTxtC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x333B82F6))
                         .padding(horizontal = 9.dp, vertical = 3.dp))
             }
@@ -202,10 +215,10 @@ fun NewSettingsScreen(
                 when {
                     cur == null -> Text("Kein Update gefunden oder Server nicht erreichbar.", color = SubC, fontSize = 14.sp)
                     !UpdateChecker.isUpdateAvailable(ctx, cur) ->
-                        Text("\u2713  Du hast bereits die neueste Version.", color = Color(0xFF4ADE80),
+                        Text("\u2713  Du hast bereits die neueste Version.", color = greenC,
                             fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     else -> {
-                        Text("Neue Version verf\u00fcgbar: ${cur.tag}", color = Color(0xFFFBBF24),
+                        Text("Neue Version verf\u00fcgbar: ${cur.tag}", color = amberC,
                             fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = { dl = cur }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -225,7 +238,7 @@ fun NewSettingsScreen(
             ) { Text(if (checking) "Suche nach Update \u2026" else "\u21BB  Nach Update suchen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         }
 
-        val violet = Color(0xFFA78BFA)
+        val violet = violetC
         Section("ALLGEMEIN", violet) {
             Row2("\uD83C\uDF10", Color(0xFF8B5CF6), "Sprache", first = true) {
                 Row(Modifier.clip(RoundedCornerShape(14.dp)).background(BgC).padding(4.dp),
@@ -247,30 +260,30 @@ fun NewSettingsScreen(
             }
         }
 
-        val pink = Color(0xFFF472B6)
+        val pink = pinkC
         Section("DARSTELLUNG", pink) {
             Row2("\uD83D\uDCAC", Color(0xFFEC4899), "Hintergrundfarbe Nutzungszeit", "Hintergrund, Karte, Text und Buttons", true, { openColors = "ai" }) { Chevron() }
             Row2("\uD83C\uDFA8", Color(0xFFEC4899), "App-Farben", "Allgemein, Video-Feed und privater Chat", onClick = { openColors = "app" }) { Chevron() }
         }
 
-        val amber = Color(0xFFFBBF24)
+        val amber = amberC
         Section("INHALT & FEED", amber) {
             Row2("\uD83D\uDEAB", Color(0xFFF59E0B), "Anst\u00f6\u00dfige Videos filtern", "Blendet unpassende Inhalte aus", true) { ToggleV(SafeSearchStore.enabled.value, Color(0xFFD97706)) { want -> if (want) { SafeSearchStore.setEnabled(true); FeedRefresh.pendingRefresh.value = true } else showSafeOff = true } }
             Row2("\u25B6", Color(0xFFF59E0B), "Autoplay", "N\u00e4chstes Video startet automatisch") { Toggle(autoplay, "autoplay", Color(0xFFD97706)) }
             Row2("\uD83D\uDCBE", Color(0xFFF59E0B), "Datensparmodus", "Weniger mobile Daten verbrauchen") { Toggle(dataSaver, "data_saver", Color(0xFFD97706)) }
         }
 
-        val teal = Color(0xFF2DD4BF)
-        Section("MUSIK", Color(0xFF38BDF8)) {
+        val teal = tealC
+        Section("MUSIK", skyC) {
             val lyricsOn = pref("lyrics_enabled", true)
-            Row2("\uD83C\uDFA4", Color(0xFF38BDF8), "Songtexte", "Tippe im Player auf den Titel, um den Text zu sehen", true) { Toggle(lyricsOn, "lyrics_enabled", Color(0xFF0284C7)) }
+            Row2("\uD83C\uDFA4", skyC, "Songtexte", "Tippe im Player auf den Titel, um den Text zu sehen", true) { Toggle(lyricsOn, "lyrics_enabled", Color(0xFF0284C7)) }
         }
         Section("BENACHRICHTIGUNGEN", teal) {
             Row2("\uD83D\uDD14", Color(0xFF14B8A6), "Push-Mitteilungen", "Neue Follower, Likes und Updates", true) { Toggle(push, "push", Color(0xFF0D9488)) }
             Row2("\u2709", Color(0xFF14B8A6), "Nachrichten", "Privater Chat und AI-Chat") { Toggle(msgs, "messages", Color(0xFF0D9488)) }
         }
 
-        val green = Color(0xFF4ADE80)
+        val green = greenC
         Section("DATENSCHUTZ & SICHERHEIT", green) {
             Row2("\uD83D\uDD12", Color(0xFF22C55E), "Privates Konto", "Wer deine Likes sieht", onClick = { showPriv = true }) { Chevron() }
             if (showPriv) {
@@ -312,7 +325,7 @@ fun NewSettingsScreen(
             Row2("\uD83D\uDEE1", Color(0xFF22C55E), "Blockierte Nutzer", "Wen du blockiert hast", onClick = { showBlocked = true }) { Chevron() }
         }
 
-        val sky = Color(0xFF38BDF8)
+        val sky = skyC
         Section("HILFE & INFO", sky) {
             Row2("\u2753", sky, "Hilfe & Support", first = true, onClick = { legal = "help" }) { Chevron() }
             Row2("\uD83D\uDCDD", sky, "Feedback senden", "Fehler melden oder Ideen teilen", onClick = onFeedback) { Chevron() }
@@ -322,20 +335,20 @@ fun NewSettingsScreen(
         }
 
         Column(Modifier.padding(top = 24.dp)) {
-            Text("KONTO", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text("KONTO", color = redC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF3A3A4A)),
+                shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, OffC),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = CardC, contentColor = TextC)
             ) { Text("Abmelden", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A1215))
-                .border(1.dp, Color(0xFF7F1D1D), RoundedCornerShape(16.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(redBgC)
+                .border(1.dp, redLineC, RoundedCornerShape(16.dp))
                 .clickable { showDelete = true }.padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Konto l\u00f6schen", color = Color(0xFFFCA5A5), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Alle Daten werden dauerhaft gel\u00f6scht", color = Color(0xFFF87171), fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text("Konto l\u00f6schen", color = redSoftC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Alle Daten werden dauerhaft gel\u00f6scht", color = redC, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
 
@@ -359,7 +372,7 @@ fun NewSettingsScreen(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Konto wirklich l\u00f6schen?") },
             text = { Text("Alle Daten werden dauerhaft gel\u00f6scht. Das kann nicht r\u00fcckg\u00e4ngig gemacht werden.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) { Text("L\u00f6schen", color = Color(0xFFF87171)) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) { Text("L\u00f6schen", color = redC) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } }
         )
     }

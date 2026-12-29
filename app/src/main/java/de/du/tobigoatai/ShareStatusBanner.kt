@@ -23,7 +23,7 @@ fun ShareStatusBanner(text: String?, onDone: () -> Unit) {
     }
     Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, -140)) {
         Surface(
-            color = Color(0xEE1E1E1E),
+            color = lc(0xEE1E1E1E),
             shape = RoundedCornerShape(22.dp)
         ) {
             Text(

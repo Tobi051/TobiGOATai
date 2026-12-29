@@ -1,4 +1,7 @@
 package com.tobigoatai.ui.music
+import de.du.tobigoatai.lc
+import de.du.tobigoatai.fg
+import de.du.tobigoatai.inv
 
 import de.du.tobigoatai.tr
 import de.du.tobigoatai.AppLang
@@ -531,7 +534,7 @@ fun VinylCover(
         modifier = modifier
             .size(size)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color(0xFF141414)),
+            .background(lc(0xFF141414)),
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
@@ -546,7 +549,7 @@ fun VinylCover(
             modifier = Modifier
                 .size(size * 0.12f)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(androidx.compose.ui.graphics.Color(0xFF2A2A2A))
+                .background(lc(0xFF2A2A2A))
         )
     }
 }

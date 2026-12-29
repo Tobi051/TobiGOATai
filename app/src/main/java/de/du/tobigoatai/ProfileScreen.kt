@@ -413,30 +413,30 @@ fun ProfileScreen(viewModel: ChatViewModel) {
             }
             Box {
                 IconButton(onClick = { viewModel.openSettings() }) {
-                    Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"), tint = Color(0xFFF4F4F8))
+                    Icon(Icons.Default.Settings, contentDescription = tr("Einstellungen"), tint = lc(0xFFF4F4F8))
                 }
                 if (updateAvail) {
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
-                        .size(10.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                        .size(10.dp).clip(CircleShape).background(lc(0xFFEF4444)))
                 }
             }
         }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(96.dp).clip(CircleShape).background(Color(0xFF22222C))
+                Modifier.size(96.dp).clip(CircleShape).background(lc(0xFF22222C))
                     .clickable(enabled = userId.isNotEmpty()) { picker.launch(arrayOf("image/*")) },
                 contentAlignment = Alignment.Center
             ) {
                 photoBitmap?.let { bitmap ->
                     Image(bitmap = bitmap.asImageBitmap(), contentDescription = tr("Profilfoto"),
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } ?: Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp), tint = Color(0xFF9A9AA8))
+                } ?: Icon(Icons.Default.Person, "Profilfoto auswählen", Modifier.size(44.dp), tint = lc(0xFF9A9AA8))
             }
             Text(
                 profile?.optString("displayName")?.ifBlank { "Profil" } ?: "Profil",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF4F4F8),
+                color = lc(0xFFF4F4F8),
                 modifier = Modifier.padding(top = 12.dp).clickable(enabled = profile != null && !loading) {
                     draft = profile?.optString("displayName").orEmpty(); editor = "displayName"
                 }
@@ -444,7 +444,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
             val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
             if (handle.isNotBlank()) {
                 Text("@$handle", style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
+                    color = lc(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
             }
         }
         Row(
@@ -457,11 +457,11 @@ fun ProfileScreen(viewModel: ChatViewModel) {
         }
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp)
-                .height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF22222C))
+                .height(44.dp).clip(RoundedCornerShape(12.dp)).background(lc(0xFF22222C))
                 .clickable { showPublicProfile = true },
             contentAlignment = Alignment.Center
         ) {
-            Text(tr("Öffentliches Profil ansehen"), color = Color(0xFFF4F4F8), fontWeight = FontWeight.SemiBold)
+            Text(tr("Öffentliches Profil ansehen"), color = lc(0xFFF4F4F8), fontWeight = FontWeight.SemiBold)
         }
         Text(
             profile?.optString("bio")?.ifBlank { "Biografie hinzufügen" } ?: "Biografie hinzufügen",
@@ -471,28 +471,28 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                 },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFD0D0DA)
+            color = lc(0xFFD0D0DA)
         )
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF9A9AA8), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            color = lc(0xFF9A9AA8), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         val navIcons = listOf(Icons.Default.VideoLibrary, Icons.Default.MusicNote, Icons.Default.QueueMusic)
         val navLabels = listOf(tr("Gelikte Videos"), tr("Gelikte Songs"), "Playlists")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
             navLabels.forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).clickable { tab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(navIcons[index], label,
-                        tint = if (tab == index) Color(0xFFF4F4F8) else Color(0xFF9A9AA8),
+                        tint = if (tab == index) lc(0xFFF4F4F8) else lc(0xFF9A9AA8),
                         modifier = Modifier.size(22.dp))
                     Text(label, style = MaterialTheme.typography.labelSmall,
-                        color = if (tab == index) Color(0xFFF4F4F8) else Color(0xFF9A9AA8),
+                        color = if (tab == index) lc(0xFFF4F4F8) else lc(0xFF9A9AA8),
                         modifier = Modifier.padding(top = 5.dp), textAlign = TextAlign.Center)
                     Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(2.dp)
-                        .background(if (tab == index) Color(0xFFF4F4F8) else Color.Transparent))
+                        .background(if (tab == index) lc(0xFFF4F4F8) else Color.Transparent))
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF262633)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(lc(0xFF262633)))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 0 -> LikedVideosProfileScreen(viewModel)
@@ -706,7 +706,7 @@ fun LikedVideosProfileScreen(viewModel: ChatViewModel) {
                         .fillMaxWidth()
                         .aspectRatio(0.75f)
                         .background(
-                            androidx.compose.ui.graphics.Color(0xFF171717)
+                            lc(0xFF171717)
                         )
                         .clickable {
                             ProfilePlaylistState.open(
@@ -823,7 +823,7 @@ private fun PublicTabButton(
 @Composable
 private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF4F4F8))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = lc(0xFFF4F4F8))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = lc(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
     }
 }

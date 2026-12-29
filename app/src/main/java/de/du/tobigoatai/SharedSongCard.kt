@@ -65,10 +65,10 @@ private fun VinylDisc(label: String, art: String?, angle: Float, modifier: Modif
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = angle }) {
             val r = size.minDimension / 2f
-            drawCircle(Color(0xFF0B0B0F), radius = r)
+            drawCircle(lc(0xFF0B0B0F), radius = r)
             for (i in 1..12) {
                 drawCircle(
-                    Color.White.copy(alpha = 0.06f),
+                    fg().copy(alpha = 0.06f),
                     radius = r * (0.48f + i * 0.04f),
                     style = Stroke(width = 1.1f)
                 )
@@ -78,7 +78,7 @@ private fun VinylDisc(label: String, art: String?, angle: Float, modifier: Modif
         if (art.isNullOrBlank()) {
             Text(
                 label.trim().take(2).uppercase(),
-                color = Color.White,
+                color = fg(),
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
             )
@@ -96,7 +96,7 @@ private fun VinylDisc(label: String, art: String?, angle: Float, modifier: Modif
             Modifier
                 .size(5.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF0B0B0F))
+                .background(lc(0xFF0B0B0F))
         )
     }
 }
@@ -149,7 +149,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
         modifier
             .width(272.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF16161F))
+            .background(lc(0xFF16161F))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -163,7 +163,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
         Column(Modifier.weight(1f)) {
             Text(
                 song.title,
-                color = Color.White,
+                color = fg(),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 maxLines = 1,
@@ -172,7 +172,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
             if (song.artist.isNotBlank()) {
                 Text(
                     song.artist,
-                    color = Color(0xFF9E9EAE),
+                    color = lc(0xFF9E9EAE),
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -182,7 +182,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF7C6CFF))
+                    .background(lc(0xFF7C6CFF))
                     .clickable {
                         val songs = ui.likedSongs
                         val idx = songs.indexOfFirst {
@@ -195,7 +195,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
             ) {
                 Text(
                     if (spinning) "❚❚ Läuft" else "▶ Abspielen",
-                    color = Color.White,
+                    color = fg(),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -208,7 +208,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
         ) {
             Text(
                 if (liked) "♥" else "♡",
-                color = if (liked) Color(0xFFFF5C7A) else Color(0xFFB9B9C6),
+                color = if (liked) lc(0xFFFF5C7A) else lc(0xFFB9B9C6),
                 fontSize = 22.sp,
                 modifier = Modifier
                     .clip(CircleShape)
@@ -218,7 +218,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
             Box {
                 Text(
                     "+",
-                    color = Color(0xFFB9B9C6),
+                    color = lc(0xFFB9B9C6),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier

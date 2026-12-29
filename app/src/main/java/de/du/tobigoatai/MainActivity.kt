@@ -1,4 +1,6 @@
 package de.du.tobigoatai
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -174,6 +176,7 @@ class MainActivity : ComponentActivity() {
                 onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF555555),
                 outline = androidx.compose.ui.graphics.Color(0xFF8A8A8A)
             )
+            UiMode.light = !state.darkMode
             if (state.darkMode) {
                 MaterialTheme(colorScheme = androidx.compose.runtime.remember(themeVersion) { ThemeStore.scheme(themeCtx, true) }, shapes = appShapes) {
                     TobiGOATaiApp(viewModel)
@@ -451,7 +454,7 @@ fun SettingsScreen(viewModel: ChatViewModel) {
             java.time.Instant.parse(allowedAt).toEpochMilli() - System.currentTimeMillis()
         }.getOrDefault(0L).coerceAtLeast(0L)
         val hours = (remaining + 3599999L) / 3600000L
-        AlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!pBusy) pEdit = false },
             title = { Text("Anzeigename ändern") },
             text = {

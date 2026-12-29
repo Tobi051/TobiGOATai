@@ -36,12 +36,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-private val PBg = Color(0xFF0B0B10)
-private val PTextMain = Color(0xFFF4F4F8)
-private val PTextMuted = Color(0xFF9A9AA8)
-private val PLine = Color(0xFF262633)
-private val PButtonBg = Color(0xFF22222C)
-private val PTitleBar = Color(0xB80B0B10)
+private val PBg: androidx.compose.ui.graphics.Color get() = lc(0xFF0B0B10)
+private val PTextMain: androidx.compose.ui.graphics.Color get() = lc(0xFFF4F4F8)
+private val PTextMuted: androidx.compose.ui.graphics.Color get() = lc(0xFF9A9AA8)
+private val PLine: androidx.compose.ui.graphics.Color get() = lc(0xFF262633)
+private val PButtonBg: androidx.compose.ui.graphics.Color get() = lc(0xFF22222C)
+private val PTitleBar: androidx.compose.ui.graphics.Color get() = lc(0xB80B0B10)
 
 enum class PublicProfileTab(val label: String, val icon: ImageVector) {
     Videos("Videos", Icons.Outlined.VideoLibrary),
@@ -136,7 +136,7 @@ fun PublicProfileScreenClean(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = bio,
-                        color = Color(0xFFD0D0DA),
+                        color = lc(0xFFD0D0DA),
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -187,7 +187,7 @@ private fun PublicTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = if (selected) Color.White else PTextMuted
+    val color = if (selected) fg() else PTextMuted
     Column(
         modifier = modifier.heightIn(min = 60.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -199,7 +199,7 @@ private fun PublicTabItem(
         Spacer(Modifier.weight(1f))
         Box(
             Modifier.fillMaxWidth().height(2.dp)
-                .background(if (selected) Color.White else Color.Transparent)
+                .background(if (selected) fg() else Color.Transparent)
         )
     }
 }
@@ -227,7 +227,7 @@ fun PublicItemTile(
         ) {
             Text(
                 text = item.title,
-                color = Color.White,
+                color = fg(),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = 15.sp,
@@ -237,7 +237,7 @@ fun PublicItemTile(
             if (item.artist.isNotBlank()) {
                 Text(
                     text = item.artist,
-                    color = Color(0xFFC8C8D2),
+                    color = lc(0xFFC8C8D2),
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
                     maxLines = 1,
@@ -252,7 +252,7 @@ fun PublicItemTile(
             Icon(
                 Icons.Filled.MoreVert,
                 contentDescription = "Mehr zu ${item.title}",
-                tint = Color.White,
+                tint = fg(),
                 modifier = Modifier.size(20.dp)
             )
         }

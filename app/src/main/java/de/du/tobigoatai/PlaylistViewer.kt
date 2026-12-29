@@ -32,10 +32,10 @@ import com.tobigoatai.ui.music.MusicViewModel
 import com.tobigoatai.ui.music.SavedSong
 import com.tobigoatai.ui.music.DownloadIcons
 
-private val VBg = Color(0xFF0B0B10)
-private val VText = Color(0xFFF4F4F8)
-private val VMuted = Color(0xFF9A9AA8)
-private val VBtn = Color(0xFF22222C)
+private val VBg: androidx.compose.ui.graphics.Color get() = lc(0xFF0B0B10)
+private val VText: androidx.compose.ui.graphics.Color get() = lc(0xFFF4F4F8)
+private val VMuted: androidx.compose.ui.graphics.Color get() = lc(0xFF9A9AA8)
+private val VBtn: androidx.compose.ui.graphics.Color get() = lc(0xFF22222C)
 
 object PlaylistViewerState {
     var title by mutableStateOf<String?>(null)
@@ -151,13 +151,13 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                                     modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(36.dp).clip(CircleShape).background(if (done) Color.White else VBtn),
+                                        modifier = Modifier.size(36.dp).clip(CircleShape).background(if (done) fg() else VBtn),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         when {
-                                            busy -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                                            done -> Icon(Icons.Filled.Check, contentDescription = "Geladen", tint = Color.Black, modifier = Modifier.size(20.dp))
-                                            else -> Icon(DownloadIcons.Download, contentDescription = "Herunterladen: ${song.title}", tint = Color.White, modifier = Modifier.size(22.dp))
+                                            busy -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = fg())
+                                            done -> Icon(Icons.Filled.Check, contentDescription = "Geladen", tint = inv(), modifier = Modifier.size(20.dp))
+                                            else -> Icon(DownloadIcons.Download, contentDescription = "Herunterladen: ${song.title}", tint = fg(), modifier = Modifier.size(22.dp))
                                         }
                                     }
                                 }
@@ -168,7 +168,7 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                                         modifier = Modifier.size(36.dp).clip(CircleShape).background(VBtn),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Löschen: ${song.title}", tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Filled.Delete, contentDescription = "Löschen: ${song.title}", tint = fg(), modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
@@ -183,7 +183,7 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                                     Icon(
                                         Icons.Filled.PlayArrow,
                                         contentDescription = "Abspielen: ${song.title}",
-                                        tint = Color.White,
+                                        tint = fg(),
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }

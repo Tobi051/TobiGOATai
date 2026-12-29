@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-private val RowTextMain = Color(0xFFF4F4F8)
-private val RowTextMuted = Color(0xFF9A9AA8)
-private val RowButtonBg = Color(0xFF22222C)
+private val RowTextMain: androidx.compose.ui.graphics.Color get() = lc(0xFFF4F4F8)
+private val RowTextMuted: androidx.compose.ui.graphics.Color get() = lc(0xFF9A9AA8)
+private val RowButtonBg: androidx.compose.ui.graphics.Color get() = lc(0xFF22222C)
 
 data class ProfileSong(
     val id: String,
@@ -145,23 +145,23 @@ fun ProfileSongRow(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(if (isDownloaded) Color.White else RowButtonBg),
+                        .background(if (isDownloaded) fg() else RowButtonBg),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
                         isBusy -> androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
+                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = fg()
                         )
                         isDownloaded -> Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = "Geladen",
-                            tint = Color.Black,
+                            tint = inv(),
                             modifier = Modifier.size(20.dp)
                         )
                         else -> Icon(
                             imageVector = com.tobigoatai.ui.music.DownloadIcons.Download,
                             contentDescription = "Herunterladen: ${song.title}",
-                            tint = Color.White,
+                            tint = fg(),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -179,7 +179,7 @@ fun ProfileSongRow(
                 Icon(
                     imageVector = Icons.Filled.Send,
                     contentDescription = "Teilen: ${song.title}",
-                    tint = Color.White,
+                    tint = fg(),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -195,7 +195,7 @@ fun ProfileSongRow(
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = "Abspielen: ${song.title}",
-                    tint = Color.White,
+                    tint = fg(),
                     modifier = Modifier.size(22.dp)
                 )
             }

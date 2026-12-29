@@ -42,13 +42,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-private val SheetBg = Color(0xFF16161D)
-private val FieldBg = Color(0xFF0B0B10)
-private val Line = Color(0xFF262633)
-private val AvatarBg = Color(0xFF22222C)
-private val TextMain = Color(0xFFF4F4F8)
-private val TextSoft = Color(0xFFD0D0DA)
-private val TextMuted = Color(0xFF9A9AA8)
+private val SheetBg: androidx.compose.ui.graphics.Color get() = lc(0xFF16161D)
+private val FieldBg: androidx.compose.ui.graphics.Color get() = lc(0xFF0B0B10)
+private val Line: androidx.compose.ui.graphics.Color get() = lc(0xFF262633)
+private val AvatarBg: androidx.compose.ui.graphics.Color get() = lc(0xFF22222C)
+private val TextMain: androidx.compose.ui.graphics.Color get() = lc(0xFFF4F4F8)
+private val TextSoft: androidx.compose.ui.graphics.Color get() = lc(0xFFD0D0DA)
+private val TextMuted: androidx.compose.ui.graphics.Color get() = lc(0xFF9A9AA8)
 
 data class ShareFriend(
     val id: String,
@@ -85,7 +85,7 @@ fun ShareSheet(
                     .padding(top = 10.dp, bottom = 14.dp)
                     .size(width = 38.dp, height = 4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF3A3A4A))
+                    .background(lc(0xFF3A3A4A))
             )
         }
     ) {

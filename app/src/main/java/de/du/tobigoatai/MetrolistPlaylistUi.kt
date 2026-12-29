@@ -24,10 +24,10 @@ import coil.compose.AsyncImage
 import com.tobigoatai.ui.music.DownloadIcons
 import com.tobigoatai.ui.music.SavedSong
 
-private val MBg = Color(0xFF0B0B10)
-private val MText = Color(0xFFF4F4F8)
-private val MMuted = Color(0xFF9A9AA8)
-private val MBtn = Color(0xFF22222C)
+private val MBg: androidx.compose.ui.graphics.Color get() = lc(0xFF0B0B10)
+private val MText: androidx.compose.ui.graphics.Color get() = lc(0xFFF4F4F8)
+private val MMuted: androidx.compose.ui.graphics.Color get() = lc(0xFF9A9AA8)
+private val MBtn: androidx.compose.ui.graphics.Color get() = lc(0xFF22222C)
 
 data class PlTile(val id: String, val title: String, val subtitle: String, val cover: String)
 

@@ -488,7 +488,7 @@ fun MessagesScreen(viewModel: ChatViewModel) {
                                 modifier = Modifier
                                     .size(20.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFE53935)),
+                                    .background(lc(0xFFE53935)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
