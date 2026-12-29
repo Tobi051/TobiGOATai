@@ -167,15 +167,10 @@ fun ColorSettingsDialog(dark: Boolean, title: String, groupKeys: List<String>, o
                     val suffix = if (perMode) (if (dark) tr(" · Dunkelmodus") else tr(" · Hellmodus")) else ""
 
                     Spacer(Modifier.height(6.dp))
-                    Text(tr(groupTitle) + suffix, style = MaterialTheme.typography.titleMedium)
+                    Text(groupIcon(gk) + "  " + tr(groupTitle) + suffix, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp, bottom = 2.dp))
 
-                    groupSlots.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            row.forEach { slot ->
-                                ColorTile(Modifier.weight(1f), slot, dark) { editing = slot }
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                    groupSlots.forEach { slot ->
+                        ColorRow(slot, dark) { editing = slot }
                     }
                 }
 
@@ -185,7 +180,7 @@ fun ColorSettingsDialog(dark: Boolean, title: String, groupKeys: List<String>, o
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Text(tr("Diese Seite zurücksetzen"))
+                    Text(tr("Alle Farben zurücksetzen"))
                 }
             }
         }
@@ -251,4 +246,43 @@ fun ColorSettingsDialog(dark: Boolean, title: String, groupKeys: List<String>, o
             }
         )
     }
+}
+
+@Composable
+private fun ColorRow(slot: ThemeStore.Slot, dark: Boolean, onEdit: () -> Unit) {
+    val ctx = LocalContext.current
+    val version = ThemeStore.version
+    val color = remember(version) { ThemeStore.color(ctx, dark, slot) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(color, androidx.compose.foundation.shape.CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(slot.icon, fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(tr(slot.label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Button(onClick = onEdit, shape = MaterialTheme.shapes.medium) { Text(tr("Anpassen")) }
+        }
+    }
+}
+
+private fun groupIcon(key: String): String = when (key) {
+    "nav" -> "📱"
+    "app" -> "🎨"
+    "feed" -> "🎬"
+    "chat" -> "💬"
+    "ai" -> "⏱"
+    else -> "•"
 }

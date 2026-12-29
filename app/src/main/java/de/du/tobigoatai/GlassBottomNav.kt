@@ -49,7 +49,7 @@ fun GlassBottomNav(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Color(0xFF08090B))
+            .background(ThemeStore.tc("nav_bg"))
             .navigationBarsPadding()
     ) {
         Box(
@@ -114,9 +114,9 @@ fun GlassBottomNav(
                 tabs.forEach { tab ->
                     val active = tab == selected
                     val tint = if (active) {
-                        Color.White
+                        ThemeStore.tc("nav_active")
                     } else {
-                        Color(0xFFB6BAC3)
+                        ThemeStore.tc("nav_inactive")
                     }
 
                     Box(
@@ -173,7 +173,7 @@ indication = null,
                                             .align(Alignment.TopEnd)
                                             .offset(x = 8.dp, y = (-6).dp)
                                             .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
-                                            .background(Color(0xFFE53935), CircleShape)
+                                            .background(ThemeStore.tc("nav_badge"), CircleShape)
                                             .padding(horizontal = 4.dp)
                                     ) {
                                         Text(

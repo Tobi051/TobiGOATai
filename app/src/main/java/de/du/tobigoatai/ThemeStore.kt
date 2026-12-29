@@ -22,34 +22,58 @@ object ThemeStore {
         val group: String,
         val dark: Long,
         val light: Long,
-        val perMode: Boolean = true
+        val perMode: Boolean = true,
+        val icon: String = ""
     )
 
+
+
     val groups = listOf(
-        "app" to "Allgemein",
+        "nav" to "Leiste unten",
+        "app" to "Überall in der App",
         "feed" to "Video-Feed",
-        "chat" to "Chat",
-        "ai" to "AI-Chat"
+        "chat" to "Nachrichten",
+        "ai" to "Nutzungszeit"
     )
 
     val slots = listOf(
-        Slot("primary", "Akzent", "app", 0xFFFFFFFF, 0xFF000000),
-        Slot("background", "Hintergrund", "app", 0xFF000000, 0xFFFFFFFF),
-        Slot("surface", "Karten und Felder", "app", 0xFF1A1A1A, 0xFFEDEDED),
-        Slot("text", "Text", "app", 0xFFFFFFFF, 0xFF000000),
-        Slot("muted", "Zweittext", "app", 0xFFB0B0B0, 0xFF555555),
-        Slot("outline", "Rahmen", "app", 0xFF555555, 0xFF8A8A8A),
-        Slot("feed_bg", "Hintergrund", "feed", 0xFF000000, 0xFF000000, false),
-        Slot("feed_text", "Text und Symbole", "feed", 0xFFFFFFFF, 0xFFFFFFFF, false),
-        Slot("feed_muted", "Inaktiver Tab", "feed", 0xFF888888, 0xFF888888, false),
-        Slot("chat_bg", "Hintergrund", "chat", 0xFF121115, 0xFF121115, false),
-        Slot("chat_in", "Empfangene Blase", "chat", 0xFF2B2A30, 0xFF2B2A30, false),
-        Slot("chat_out", "Gesendete Blase", "chat", 0xFF2583F5, 0xFF2583F5, false),
-        Slot("ai_bg", "Hintergrund", "ai", 0xFF000000, 0xFF000000, false),
-        Slot("ai_card", "Antwort-Karte", "ai", 0xFF1A1A1A, 0xFF1A1A1A, false),
-        Slot("ai_text", "Text", "ai", 0xFFFFFFFF, 0xFFFFFFFF, false),
-        Slot("ai_accent", "Buttons", "ai", 0xFFFFFFFF, 0xFFFFFFFF, false)
+        Slot("nav_bg", "Leiste ganz unten", "nav", 0xFF08090B, 0xFFF1F2F5, true, "📱"),
+        Slot("nav_active", "Symbol, das gerade offen ist", "nav", 0xFFFFFFFF, 0xFF111111, true, "✅"),
+        Slot("nav_inactive", "Die anderen Symbole", "nav", 0xFFB6BAC3, 0xFF6B7080, true, "⚪"),
+        Slot("nav_badge", "Roter Punkt für Neues", "nav", 0xFFE53935, 0xFFE53935, true, "🔴"),
+        Slot("background", "Hintergrund", "app", 0xFF000000, 0xFFFFFFFF, true, "🖼"),
+        Slot("surface", "Kästchen und Felder", "app", 0xFF1A1A1A, 0xFFEDEDED, true, "🗂"),
+        Slot("text", "Schrift", "app", 0xFFFFFFFF, 0xFF000000, true, "🔤"),
+        Slot("muted", "Kleine, graue Schrift", "app", 0xFFB0B0B0, 0xFF555555, true, "💬"),
+        Slot("primary", "Knöpfe und Hervorhebungen", "app", 0xFFFFFFFF, 0xFF000000, true, "🔘"),
+        Slot("outline", "Rahmen und Linien", "app", 0xFF555555, 0xFF8A8A8A, true, "▭"),
+        Slot("feed_bg", "Hintergrund", "feed", 0xFF000000, 0xFF000000, false, "🎬"),
+        Slot("feed_text", "Schrift und Symbole", "feed", 0xFFFFFFFF, 0xFFFFFFFF, false, "🔤"),
+        Slot("feed_muted", "Reiter, der nicht offen ist", "feed", 0xFF888888, 0xFF888888, false, "⚪"),
+        Slot("chat_bg", "Hintergrund", "chat", 0xFF121115, 0xFF121115, false, "💬"),
+        Slot("chat_in", "Nachricht von anderen", "chat", 0xFF2B2A30, 0xFF2B2A30, false, "⬅"),
+        Slot("chat_out", "Meine Nachricht", "chat", 0xFF2583F5, 0xFF2583F5, false, "➡"),
+        Slot("ai_bg", "Hintergrund", "ai", 0xFF000000, 0xFF000000, false, "⏱"),
+        Slot("ai_card", "Kästchen", "ai", 0xFF1A1A1A, 0xFF1A1A1A, false, "🗂"),
+        Slot("ai_text", "Schrift", "ai", 0xFFFFFFFF, 0xFFFFFFFF, false, "🔤"),
+        Slot("ai_accent", "Knöpfe", "ai", 0xFFFFFFFF, 0xFFFFFFFF, false, "🔘")
     )
+
+    private var appCtx: Context? = null
+
+    fun tc(key: String): Color {
+        val ver = version
+        val s = slot(key)
+        val x = appCtx ?: return Color((if (UiMode.light) s.light else s.dark).toInt())
+        return color(x, !UiMode.light, s)
+    }
+
+    fun custom(key: String): Color? {
+        val ver = version
+        val s = slot(key)
+        val x = appCtx ?: return null
+        return if (isCustom(x, !UiMode.light, s)) color(x, !UiMode.light, s) else null
+    }
 
     var version by mutableIntStateOf(0)
         private set
@@ -89,6 +113,7 @@ object ThemeStore {
     }
 
     fun scheme(c: Context, dark: Boolean): ColorScheme {
+        appCtx = c.applicationContext
         val p = color(c, dark, slot("primary"))
         val bg = color(c, dark, slot("background"))
         val s = color(c, dark, slot("surface"))

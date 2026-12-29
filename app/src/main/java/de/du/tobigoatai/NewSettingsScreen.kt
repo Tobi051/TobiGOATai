@@ -27,11 +27,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val lt: Boolean @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() > 0.5f
-private val BgC: Color @Composable get() = if (lt) Color(0xFFF4F4F8) else Color(0xFF0B0B10)
-private val CardC: Color @Composable get() = if (lt) Color(0xFFFFFFFF) else Color(0xFF16161D)
-private val LineC: Color @Composable get() = if (lt) Color(0xFFE2E2EA) else Color(0xFF262633)
-private val TextC: Color @Composable get() = if (lt) Color(0xFF14141A) else Color(0xFFF4F4F8)
-private val SubC: Color @Composable get() = if (lt) Color(0xFF5E5E6E) else Color(0xFF9A9AAA)
+private val BgC: Color @Composable get() = ThemeStore.custom("background") ?: (if (lt) Color(0xFFF4F4F8) else Color(0xFF0B0B10))
+private val CardC: Color @Composable get() = ThemeStore.custom("surface") ?: (if (lt) Color(0xFFFFFFFF) else Color(0xFF16161D))
+private val LineC: Color @Composable get() = ThemeStore.custom("outline") ?: (if (lt) Color(0xFFE2E2EA) else Color(0xFF262633))
+private val TextC: Color @Composable get() = ThemeStore.custom("text") ?: (if (lt) Color(0xFF14141A) else Color(0xFFF4F4F8))
+private val SubC: Color @Composable get() = ThemeStore.custom("muted") ?: (if (lt) Color(0xFF5E5E6E) else Color(0xFF9A9AAA))
 private val OffC: Color @Composable get() = if (lt) Color(0xFFC9C9D4) else Color(0xFF3A3A46)
 private val violetC: Color @Composable get() = if (lt) Color(0xFF6D28D9) else Color(0xFFA78BFA)
 private val pinkC: Color @Composable get() = if (lt) Color(0xFFBE185D) else Color(0xFFF472B6)
@@ -357,7 +357,7 @@ fun NewSettingsScreen(
     }
 
     if (openColors == "ai") ColorSettingsDialog(darkMode, "Hintergrundfarbe Nutzungszeit", listOf("ai")) { openColors = null }
-    if (openColors == "app") ColorSettingsDialog(darkMode, "App-Farben", listOf("app", "feed", "chat")) { openColors = null }
+    if (openColors == "app") ColorSettingsDialog(darkMode, "App-Farben", listOf("nav", "app", "feed", "chat")) { openColors = null }
     if (showSafeOff) SafeSearchOffDialog(
         onConfirm = { SafeSearchStore.setEnabled(false); FeedRefresh.pendingRefresh.value = true; showSafeOff = false },
         onDismiss = { showSafeOff = false })
