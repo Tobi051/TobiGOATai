@@ -1,4 +1,10 @@
 package de.du.tobigoatai
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -249,7 +255,7 @@ fun ColorSettingsDialog(dark: Boolean, title: String, groupKeys: List<String>, o
 }
 
 @Composable
-private fun ColorRow(slot: ThemeStore.Slot, dark: Boolean, onEdit: () -> Unit) {
+private fun ColorRowOld(slot: ThemeStore.Slot, dark: Boolean, onEdit: () -> Unit) {
     val ctx = LocalContext.current
     val version = ThemeStore.version
     val color = remember(version) { ThemeStore.color(ctx, dark, slot) }
@@ -285,4 +291,81 @@ private fun groupIcon(key: String): String = when (key) {
     "chat" -> "💬"
     "ai" -> "⏱"
     else -> "•"
+}
+
+@Composable
+private fun SlotPreview(slot: ThemeStore.Slot, dark: Boolean, color: Color) {
+    val ctx = LocalContext.current
+    val ver = ThemeStore.version
+    fun c(key: String): Color = ThemeStore.color(ctx, dark, ThemeStore.slot(key))
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    val line = MaterialTheme.colorScheme.outline
+    val base = Modifier.width(64.dp).height(44.dp)
+    val ts = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)
+    val small = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp)
+    fun bgOf(key: String) = base.background(c(key), shape).border(1.dp, line, shape)
+    when (slot.key) {
+        "nav_bg" -> Box(base.background(color, shape).border(1.dp, line, shape), contentAlignment = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp), tint = c("nav_inactive"))
+                Icon(Icons.Default.Add, null, Modifier.size(16.dp), tint = c("nav_inactive"))
+                Icon(Icons.Default.PersonOutline, null, Modifier.size(16.dp), tint = c("nav_inactive"))
+            }
+        }
+        "nav_active" -> Box(bgOf("nav_bg"), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = color)
+        }
+        "nav_inactive" -> Box(bgOf("nav_bg"), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Chat, null, Modifier.size(22.dp), tint = color)
+        }
+        "nav_badge" -> Box(base, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(24.dp).background(color, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center
+            ) { Text("3", color = Color.White, fontSize = small) }
+        }
+        "surface", "ai_card" -> Box(bgOf(if (slot.key == "surface") "background" else "ai_bg"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp, 26.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+        }
+        "text" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
+        "muted" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text("abc", color = color, fontSize = small) }
+        "primary" -> Box(bgOf("background"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp, 24.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
+        }
+        "ai_accent" -> Box(bgOf("ai_bg"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp, 24.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
+        }
+        "outline" -> Box(base.background(c("background"), shape).border(2.dp, color, shape))
+        "feed_text", "feed_muted" -> Box(bgOf("feed_bg"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
+        "ai_text" -> Box(bgOf("ai_bg"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
+        "chat_in" -> Box(bgOf("chat_bg"), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.padding(start = 8.dp).size(40.dp, 22.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(10.dp, 10.dp, 10.dp, 2.dp)))
+        }
+        "chat_out" -> Box(bgOf("chat_bg"), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.padding(end = 8.dp).size(40.dp, 22.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(10.dp, 10.dp, 2.dp, 10.dp)))
+        }
+        else -> Box(base.background(color, shape).border(1.dp, line, shape))
+    }
+}
+
+@Composable
+private fun ColorRow(slot: ThemeStore.Slot, dark: Boolean, onEdit: () -> Unit) {
+    val ctx = LocalContext.current
+    val version = ThemeStore.version
+    val color = remember(version) { ThemeStore.color(ctx, dark, slot) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(12.dp)
+        ) {
+            SlotPreview(slot, dark, color)
+            Spacer(Modifier.width(14.dp))
+            Text(tr(slot.label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Button(onClick = onEdit, shape = MaterialTheme.shapes.medium) { Text(tr("Anpassen")) }
+        }
+    }
 }

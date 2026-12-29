@@ -109,7 +109,7 @@ fun MainNav(viewModel: ChatViewModel) {
                 .consumeWindowInsets(padding)
         ) {
             when (selected) {
-                "AI" -> AiScreen(viewModel)
+                "AI" -> UsageTimeTab()
                 "MUSIC" -> ForceDark { VideoFeedScreen(musicViewModel) }
                 "PLUS" -> Text(tr("Plus kommt später"))
                 "CHAT" -> MessagesScreen(viewModel)
