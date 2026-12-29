@@ -154,6 +154,8 @@ fun NewSettingsScreen(
     var legal by remember { mutableStateOf<String?>(null) }
     if (legal == "terms") { TermsScreen { legal = null }; return }
     if (legal == "privacy") { PrivacyScreen { legal = null }; return }
+    if (legal == "help") { HelpScreen { legal = null }; return }
+    if (legal == "about") { AboutScreen { legal = null }; return }
 
     Column(Modifier.fillMaxSize().background(BgC).verticalScroll(rememberScrollState())
         .statusBarsPadding().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
@@ -186,7 +188,7 @@ fun NewSettingsScreen(
         Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC)
             .border(1.dp, LineC, RoundedCornerShape(20.dp)).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TobiGOAT", color = TextC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("TobE", color = TextC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 Text("v $version", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x333B82F6))
@@ -310,11 +312,11 @@ fun NewSettingsScreen(
 
         val sky = Color(0xFF38BDF8)
         Section("HILFE & INFO", sky) {
-            Row2("\u2753", sky, "Hilfe & Support", first = true, onClick = onHelp) { Chevron() }
+            Row2("\u2753", sky, "Hilfe & Support", first = true, onClick = { legal = "help" }) { Chevron() }
             Row2("\uD83D\uDCDD", sky, "Feedback senden", "Fehler melden oder Ideen teilen", onClick = onFeedback) { Chevron() }
             Row2("\uD83D\uDCC4", sky, "Nutzungsbedingungen", onClick = { legal = "terms" }) { Chevron() }
             Row2("\uD83D\uDCC4", sky, "Datenschutz", onClick = { legal = "privacy" }) { Chevron() }
-            Row2("\u2139", sky, "\u00dcber TobiGOAT", onClick = onAbout) { Chevron() }
+            Row2("\u2139", sky, "\u00dcber TobE", onClick = { legal = "about" }) { Chevron() }
         }
 
         Column(Modifier.padding(top = 24.dp)) {
@@ -335,7 +337,7 @@ fun NewSettingsScreen(
             }
         }
 
-        Text("TobiGOAT v $version", color = Color(0xFF7A7A8A), fontSize = 12.sp, textAlign = TextAlign.Center,
+        Text("TobE v $version", color = Color(0xFF7A7A8A), fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 28.dp))
     }
 

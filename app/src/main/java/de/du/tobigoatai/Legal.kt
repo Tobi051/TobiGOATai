@@ -25,10 +25,9 @@ Diese Nutzungsbedingungen gelten für die Nutzung der App TobE. Mit der Installa
 
 2. Anbieter
 Anbieter der App ist:
-Tobias Baumann
-Wacholderweg 23
-71111 Waldenbuch
-E-Mail: tobisgimpressum@gmail.com
+Tobi :)
+TikTok: @tobi64113
+tobisgimpressum@gmail.com
 
 3. Leistungsbeschreibung
 Die App ermöglicht es, mit anderen Nutzern Nachrichten auszutauschen, Freunde hinzuzufügen sowie Feedback und Wünsche an den Anbieter zu senden. Die App wird unentgeltlich bereitgestellt. Ein Anspruch auf eine bestimmte Verfügbarkeit oder ständige Weiterentwicklung besteht nicht.
@@ -65,10 +64,9 @@ Stand: Dezember 2026
 
 1. Verantwortlicher
 Verantwortlich für die Datenverarbeitung ist:
-Tobias Baumann
-Wacholderweg 23
-71111 Waldenbuch
-E-Mail: tobisgimpressum@gmail.com
+Tobi :)
+TikTok: @tobi64113
+tobisgimpressum@gmail.com
 
 2. Welche Daten wir verarbeiten
 - Bestandsdaten: Benutzername und Anmeldedaten, die du bei der Registrierung angibst.
@@ -99,10 +97,7 @@ Du hast das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, i
 10. Mindestalter
 Die App richtet sich an Personen ab 13 Jahren. Jüngere Personen dürfen die App nur mit Zustimmung eines Erziehungsberechtigten nutzen.
 
-11. Kontakt
-Bei Fragen zum Datenschutz erreichst du uns unter: tobisgimpressum@gmail.com
-
-12. Änderungen
+11. Änderungen
 Wir behalten uns vor, diese Datenschutzerklärung anzupassen, wenn sich die Datenverarbeitung ändert. Die aktuelle Fassung ist jederzeit in der App abrufbar."""
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,3 +131,29 @@ fun TermsScreen(onBack: () -> Unit) = LegalScreen("Nutzungsbedingungen", TERMS_T
 
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) = LegalScreen("Datenschutz", PRIVACY_TEXT, onBack)
+private const val ABOUT_TEXT = """TobE
+
+Musik, Videos und Chat in einer App. Gebaut von Tobi.
+
+Was TobE kann
+- Musik hören, Playlists anlegen und Titel liken
+- Videos im Feed ansehen, liken und selbst zuschneiden
+- Mit anderen Nutzern chatten, die Nachrichten sind verschlüsselt
+- Deinen Hörverlauf mit Statistik ansehen: Woche, Monat und Gesamt, dazu deine Top-Titel und Top-Künstler
+- Neue Versionen der App erkennen und aktualisieren
+
+Quellen
+Die Musik kommt von Audius, die Videos von YouTube. Die Inhalte gehören den jeweiligen Urhebern und Anbietern.
+
+Deine Daten
+Dein Hörverlauf und deine Likes bleiben auf deinem Gerät. Was an Server geht, steht in der Datenschutzerklärung.
+
+Feedback und Ideen
+Sende ein Feedback in der App oder melde dich auf TikTok, wenn dir etwas fehlt oder nicht funktioniert.
+
+Kontakt
+Tobi :)
+TikTok: @tobi64113"""
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) = LegalScreen("Über TobE", ABOUT_TEXT, onBack)
