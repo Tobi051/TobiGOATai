@@ -264,8 +264,8 @@ private fun UsageCard(
                 contentAlignment = Alignment.Center
             ) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(10.dp))
-            Text(title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (hint != null) Text(hint, color = TextMuted, fontSize = 12.sp)
+            Text(tr(title), color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (hint != null) Text(tr(hint), color = TextMuted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(14.dp))
         content()
@@ -295,8 +295,8 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
             .border(1.dp, Line, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Text(value, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextMuted, fontSize = 12.sp)
+        Text(tr(value), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(tr(label), color = TextMuted, fontSize = 12.sp)
     }
 }
 
@@ -304,7 +304,7 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
 private fun BigStat(value: Int, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(tr("$value"), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = TextMuted, fontSize = 12.sp)
+        Text(tr(label), color = TextMuted, fontSize = 12.sp)
     }
 }
 
@@ -345,7 +345,7 @@ private fun PeriodSwitch(selected: HistoryPeriod, onSelected: (HistoryPeriod) ->
                         ) { onSelected(p) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(p.label, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr(p.label), color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -458,7 +458,7 @@ private fun EmptyState(text: String, animate: Boolean) {
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Outlined.MusicNote, null, tint = TextMuted, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.height(8.dp))
-        Text(text, color = TextMuted, fontSize = 14.sp)
+        Text(tr(text), color = TextMuted, fontSize = 14.sp)
     }
 }
 

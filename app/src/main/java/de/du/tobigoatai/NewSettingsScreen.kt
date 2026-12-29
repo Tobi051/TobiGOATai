@@ -56,7 +56,7 @@ private fun pref(key: String, def: Boolean): MutableState<Boolean> {
 @Composable
 private fun Section(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 24.dp)) {
-        Text(title, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        Text(tr(title), color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC)
             .border(1.dp, LineC, RoundedCornerShape(20.dp)), content = content)
@@ -79,7 +79,7 @@ private fun Row2(
             contentAlignment = Alignment.Center) { Text(icon, fontSize = 16.sp) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = TextC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(title), color = TextC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             if (sub != null) Text(sub, color = SubC, fontSize = 13.sp, lineHeight = 17.sp)
         }
         trailing()
@@ -235,7 +235,7 @@ fun NewSettingsScreen(
                 enabled = !checking, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White)
-            ) { Text(if (checking) "Suche nach Update \u2026" else "\u21BB  Nach Update suchen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text(if (checking) tr("Suche nach Update \u2026") else tr("\u21BB  Nach Update suchen"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         }
 
         val violet = violetC
@@ -244,7 +244,7 @@ fun NewSettingsScreen(
                 Row(Modifier.clip(RoundedCornerShape(14.dp)).background(BgC).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("de" to "Deutsch", "en" to "English").forEach { (code, label) ->
-                        Text(label, color = if (lang == code) Color.White else SubC, fontSize = 13.sp,
+                        Text(tr(label), color = if (lang == code) Color.White else SubC, fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
                                 .background(if (lang == code) Color(0xFF6D28D9) else Color.Transparent)
@@ -254,7 +254,7 @@ fun NewSettingsScreen(
                 }
             }
             Row2("\uD83C\uDF19", Color(0xFF8B5CF6), "Dunkelmodus", "Schont Augen und Akku") {
-                Text(if (darkMode) "An" else "Aus", color = violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (darkMode) tr("An") else tr("Aus"), color = violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
                 ToggleV(darkMode, Color(0xFF7C3AED), onDarkModeChange)
             }
@@ -312,7 +312,7 @@ fun NewSettingsScreen(
                                         } } catch (_: Exception) {} }
                                     }) {
                                     RadioButton(selected = privVis == value, onClick = null)
-                                    Text(label, modifier = Modifier.padding(start = 8.dp))
+                                    Text(tr(label), modifier = Modifier.padding(start = 8.dp))
                                 }
                             }
                         }

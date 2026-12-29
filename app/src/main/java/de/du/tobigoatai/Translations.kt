@@ -299,6 +299,47 @@ object Translations {
         "Öffne die Einstellungen und wähle die Passwort-Änderung. Gib dein altes Passwort und dann das neue ein. Wähle ein Passwort, das du nirgendwo sonst benutzt. Hast du dein Passwort vergessen, melde dich bei @admin." to "Open the settings and choose the password change. Enter your old password and then the new one. Choose a password you don't use anywhere else. If you forgot your password, contact @admin.",
         "Über TobE" to "About TobE",
         "Über dich" to "About you",
+        "ALLGEMEIN" to "GENERAL",
+        "Am Stück" to "In one go",
+        "BENACHRICHTIGUNGEN" to "NOTIFICATIONS",
+        "Blendet unpassende Inhalte aus" to "Hides inappropriate content",
+        "DARSTELLUNG" to "APPEARANCE",
+        "DATENSCHUTZ & SICHERHEIT" to "PRIVACY & SECURITY",
+        "Datensparmodus" to "Data saver",
+        "Diese Woche gehört" to "Listened this week",
+        "Feedback senden" to "Send feedback",
+        "Fehler melden oder Ideen teilen" to "Report bugs or share ideas",
+        "Gesamt" to "Total",
+        "HILFE & INFO" to "HELP & INFO",
+        "Heute gehört" to "Listened today",
+        "Heute in der App" to "In the app today",
+        "Hintergrundfarbe Nutzungszeit" to "Usage time background color",
+        "Hörverlauf" to "Listening history",
+        "INHALT & FEED" to "CONTENT & FEED",
+        "KONTO" to "ACCOUNT",
+        "Künstler" to "Artists",
+        "MUSIK" to "MUSIC",
+        "Meistgespielte Künstler" to "Most played artists",
+        "Meistgespielte Songs" to "Most played songs",
+        "Monat" to "Month",
+        "N\u00e4chstes Video startet automatisch" to "Next video starts automatically",
+        "Neue Follower, Likes und Updates" to "New followers, likes and updates",
+        "Noch keine Titel heute." to "No tracks yet today.",
+        "Privat / nur ich" to "Private / only me",
+        "Privater Chat und AI-Chat" to "Private chat and AI chat",
+        "Push-Mitteilungen" to "Push notifications",
+        "Schont Augen und Akku" to "Easier on your eyes and battery",
+        "Songtexte" to "Lyrics",
+        "Tippe im Player auf den Titel, um den Text zu sehen" to "Tap the title in the player to see the lyrics",
+        "Videos heute angesehen" to "Videos watched today",
+        "Wen du blockiert hast" to "People you've blocked",
+        "Weniger mobile Daten verbrauchen" to "Use less mobile data",
+        "Wer deine Likes sieht" to "Who sees your likes",
+        "Wiedergaben" to "Plays",
+        "Woche" to "Week",
+        "Zuletzt gehört" to "Recently played",
+        "zählt nicht zur App-Zeit" to "doesn't count toward app time",
+        "Öffentlich / alle" to "Public / everyone",
     )
 }
 
@@ -307,6 +348,10 @@ fun tr(s: String): String =
 
 object TranslationTemplates {
     val en: List<Pair<String, String>> = listOf(
+        "Du bist seit %s am Stück in der App. Steh kurz auf, trink etwas und gönn deinen Augen eine Pause." to "You've been in the app for %s straight. Stand up for a moment, have a drink and give your eyes a break.",
+        "vor %s Min." to "%s min ago",
+        "vor %s Std." to "%s h ago",
+        "vor %s Tg." to "%s d ago",
         "Abspielen: %s" to "Play: %s",
         "Herunterladen: %s" to "Download: %s",
         "Löschen: %s" to "Delete: %s",
@@ -350,7 +395,7 @@ object TranslationTemplates {
         for ((re, e) in compiled) {
             val m = re.matchEntire(s) ?: continue
             var i = 0
-            return Regex("%s").replace(e) { _ -> m.groupValues[++i] }
+            return Regex("%s").replace(e) { _ -> m.groupValues[++i].let { g -> translate(g) ?: g } }
         }
         return null
     }
