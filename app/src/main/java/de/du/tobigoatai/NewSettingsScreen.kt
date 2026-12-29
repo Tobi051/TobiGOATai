@@ -104,6 +104,7 @@ private fun ToggleV(checked: Boolean, color: Color, onChange: (Boolean) -> Unit)
 fun NewSettingsScreen(
     userName: String = "[Dein Name]",
     userHandle: String = "@benutzername",
+    userPhoto: androidx.compose.ui.graphics.ImageBitmap? = null,
     onBack: () -> Unit = {},
     onEditProfile: () -> Unit = {},
     language: String = "de",
@@ -170,6 +171,7 @@ fun NewSettingsScreen(
             .border(1.dp, LineC, RoundedCornerShape(20.dp)).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF6D28D9)), contentAlignment = Alignment.Center) {
+                if (userPhoto != null) androidx.compose.foundation.Image(bitmap = userPhoto, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) else
                 Text(userName.removePrefix("[").firstOrNull()?.uppercase() ?: "T", color = TextC,
                     fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }

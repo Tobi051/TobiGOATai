@@ -427,8 +427,74 @@ fun SettingsScreen(viewModel: ChatViewModel) {
     BackHandler { viewModel.closeSettings() }
     var showFeedback by remember { mutableStateOf(false) }
     var showRequest by remember { mutableStateOf(false) }
+    val pToken = state.authToken.orEmpty()
+    val pScope = androidx.compose.runtime.rememberCoroutineScope()
+    var pProfile by remember(pToken) { mutableStateOf<org.json.JSONObject?>(null) }
+    var pBitmap by remember(pToken) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var pEdit by remember { mutableStateOf(false) }
+    var pDraft by remember { mutableStateOf("") }
+    var pBusy by remember { mutableStateOf(false) }
+    var pMsg by remember { mutableStateOf("") }
+    LaunchedEffect(pToken) {
+        if (pToken.isBlank()) return@LaunchedEffect
+        try {
+            pProfile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ServerApi.getProfile(pToken) }
+        } catch (_: Exception) {}
+        try {
+            val u = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ProfilePhotoApi.load(pToken) }
+            if (u != null) pBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ProfilePhotoApi.loadBitmap(pToken, u) }
+        } catch (_: Exception) {}
+    }
+    if (pEdit) {
+        val allowedAt = pProfile?.optString("displayNameChangeAllowedAt").orEmpty()
+        val remaining = if (allowedAt.isBlank()) 0L else runCatching {
+            java.time.Instant.parse(allowedAt).toEpochMilli() - System.currentTimeMillis()
+        }.getOrDefault(0L).coerceAtLeast(0L)
+        val hours = (remaining + 3599999L) / 3600000L
+        AlertDialog(
+            onDismissRequest = { if (!pBusy) pEdit = false },
+            title = { Text("Anzeigename ändern") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remaining > 0) Text("Wieder änderbar in ${hours / 24} Tagen und ${hours % 24} Stunden.")
+                    OutlinedTextField(
+                        value = pDraft,
+                        onValueChange = { v -> if (v.codePointCount(0, v.length) <= 30) pDraft = v },
+                        enabled = !pBusy && remaining == 0L,
+                        singleLine = true,
+                        label = { Text("Anzeigename") },
+                        supportingText = { Text("${pDraft.codePointCount(0, pDraft.length)}/30") }
+                    )
+                    if (pMsg.isNotBlank()) Text(pMsg)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !pBusy && remaining == 0L && pDraft.isNotBlank(),
+                    onClick = {
+                        pScope.launch {
+                            pBusy = true
+                            try {
+                                pProfile = saveProfileFields(pToken, org.json.JSONObject().put("displayName", pDraft.trim()))
+                                pEdit = false
+                            } catch (e: Exception) {
+                                pMsg = e.message.orEmpty()
+                            } finally {
+                                pBusy = false
+                            }
+                        }
+                    }
+                ) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(enabled = !pBusy, onClick = { pEdit = false }) { Text("Abbrechen") } }
+        )
+    }
 
     NewSettingsScreen(
+        userName = pProfile?.optString("displayName")?.ifBlank { null } ?: state.username,
+        userHandle = "@" + (pProfile?.optJSONArray("handles")?.optString(0)?.ifBlank { null } ?: state.username),
+        userPhoto = pBitmap?.asImageBitmap(),
+        onEditProfile = { pDraft = pProfile?.optString("displayName").orEmpty(); pMsg = ""; pEdit = true },
         language = state.language,
         darkMode = state.darkMode,
         onBack = { viewModel.closeSettings() },

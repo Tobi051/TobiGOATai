@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-private suspend fun saveProfileFields(token: String, fields: JSONObject): JSONObject =
+suspend fun saveProfileFields(token: String, fields: JSONObject): JSONObject =
     withContext(Dispatchers.IO) {
         val conn = URL(ServerApi.baseUrl + "/api/profile").openConnection() as HttpURLConnection
         try {
