@@ -100,11 +100,11 @@ fun ProfileSongRow(
         if (onQueueNext != null || onQueueEnd != null) {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
-                    text = { Text("Als Nächstes spielen") },
+                    text = { Text(tr("Als Nächstes spielen")) },
                     onClick = { menuOpen = false; onQueueNext?.invoke() }
                 )
                 DropdownMenuItem(
-                    text = { Text("Ans Ende der Warteschlange") },
+                    text = { Text(tr("Ans Ende der Warteschlange")) },
                     onClick = { menuOpen = false; onQueueEnd?.invoke() }
                 )
             }

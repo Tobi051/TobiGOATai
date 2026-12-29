@@ -221,7 +221,7 @@ fun LoginScreen(viewModel: ChatViewModel) {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("TobiGOATai") })
+            TopAppBar(title = { Text(tr("TobiGOATai")) })
         }
     ) { padding ->
         Column(
@@ -362,7 +362,7 @@ fun MainTabs(viewModel: ChatViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("TobiGOATai") },
+                title = { Text(tr("TobiGOATai")) },
                 actions = {
                     IconButton(onClick = viewModel::openSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = tr("Einstellungen"))
@@ -395,7 +395,7 @@ fun MainTabs(viewModel: ChatViewModel) {
                         )
                     }
                 ) {
-                    Text("Zeit")
+                    Text(tr("Zeit"))
                 }
 
                 Button(
@@ -456,17 +456,17 @@ fun SettingsScreen(viewModel: ChatViewModel) {
         val hours = (remaining + 3599999L) / 3600000L
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!pBusy) pEdit = false },
-            title = { Text("Anzeigename ändern") },
+            title = { Text(tr("Anzeigename ändern")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (remaining > 0) Text("Wieder änderbar in ${hours / 24} Tagen und ${hours % 24} Stunden.")
+                    if (remaining > 0) Text(tr("Wieder änderbar in ${hours / 24} Tagen und ${hours % 24} Stunden."))
                     OutlinedTextField(
                         value = pDraft,
                         onValueChange = { v -> if (v.codePointCount(0, v.length) <= 30) pDraft = v },
                         enabled = !pBusy && remaining == 0L,
                         singleLine = true,
-                        label = { Text("Anzeigename") },
-                        supportingText = { Text("${pDraft.codePointCount(0, pDraft.length)}/30") }
+                        label = { Text(tr("Anzeigename")) },
+                        supportingText = { Text(tr("${pDraft.codePointCount(0, pDraft.length)}/30")) }
                     )
                     if (pMsg.isNotBlank()) Text(pMsg)
                 }
@@ -487,9 +487,9 @@ fun SettingsScreen(viewModel: ChatViewModel) {
                             }
                         }
                     }
-                ) { Text("Speichern") }
+                ) { Text(tr("Speichern")) }
             },
-            dismissButton = { TextButton(enabled = !pBusy, onClick = { pEdit = false }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(enabled = !pBusy, onClick = { pEdit = false }) { Text(tr("Abbrechen")) } }
         )
     }
 
@@ -612,7 +612,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
             Button(onClick = {
                 videoPicker.launch(arrayOf("video/*"))
             }) {
-                Text("Video")
+                Text(tr("Video"))
             }
             Spacer(Modifier.weight(1f))
 
@@ -665,7 +665,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
 
         if (state.videoFrames.isNotEmpty()) {
             Text(
-                "Video-Frames: ${state.videoFrames.size}",
+                tr("Video-Frames: ${state.videoFrames.size}"),
                 modifier = Modifier.padding(vertical = 4.dp)
             )
 
@@ -711,7 +711,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
 
         state.exportedVideoPath?.let {
             Text(
-                "Exportiert: $it",
+                tr("Exportiert: $it"),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(vertical = 4.dp)
             )

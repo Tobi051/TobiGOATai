@@ -172,7 +172,7 @@ fun UsageTimeScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "${(share * 100).roundToInt()} % deiner Woche · diese Woche ${formatDuration(stats.weekMinutes)}",
+                tr("${(share * 100).roundToInt()} % deiner Woche · diese Woche ${formatDuration(stats.weekMinutes)}"),
                 color = TextMuted, fontSize = 13.sp
             )
             Spacer(Modifier.height(16.dp))
@@ -279,10 +279,10 @@ private fun BigDuration(minutes: Int) {
     Row(verticalAlignment = Alignment.Bottom) {
         if (h > 0) {
             Text("$h", color = TextMain, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
-            Text(" Std ", color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+            Text(tr(" Std "), color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
         }
         Text("$m", color = TextMain, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
-        Text(" Min", color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+        Text(tr(" Min"), color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
     }
 }
 
@@ -303,7 +303,7 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
 @Composable
 private fun BigStat(value: Int, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("$value", color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr("$value"), color = TextMain, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = TextMuted, fontSize = 12.sp)
     }
 }
@@ -377,16 +377,16 @@ private fun SongRow(
     ) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
-                text = { Text("Als Nächstes spielen") },
+                text = { Text(tr("Als Nächstes spielen")) },
                 onClick = { menuOpen = false; actions.onNext(song) }
             )
             DropdownMenuItem(
-                text = { Text("Ans Ende der Warteschlange") },
+                text = { Text(tr("Ans Ende der Warteschlange")) },
                 onClick = { menuOpen = false; actions.onEnd(song) }
             )
         }
         if (rank != null) {
-            Text("$rank", color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            Text(tr("$rank"), color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center, modifier = Modifier.width(16.dp))
             Spacer(Modifier.width(12.dp))
         }
@@ -421,7 +421,7 @@ private fun ArtistRow(artist: UsageArtist, rank: Int, animate: Boolean, index: I
             .heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("$rank", color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        Text(tr("$rank"), color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center, modifier = Modifier.width(16.dp))
         Spacer(Modifier.width(12.dp))
         Box(
@@ -434,7 +434,7 @@ private fun ArtistRow(artist: UsageArtist, rank: Int, animate: Boolean, index: I
         Text(artist.name, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Text("${artist.playCount}x", color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        Text(tr("${artist.playCount}x"), color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Chip).padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }

@@ -177,7 +177,7 @@ fun NewSettingsScreen(
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("\u2190", color = TextC, fontSize = 26.sp,
                 modifier = Modifier.clickable { onBack() }.padding(end = 14.dp, top = 6.dp, bottom = 6.dp))
-            Text("Einstellungen", color = TextC, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Einstellungen"), color = TextC, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
 
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC)
@@ -196,16 +196,16 @@ fun NewSettingsScreen(
             OutlinedButton(onClick = onEditProfile, shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, OffC),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TextC)) {
-                Text("Bearbeiten", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Bearbeiten"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
         Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC)
             .border(1.dp, LineC, RoundedCornerShape(20.dp)).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TobE", color = TextC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("TobE"), color = TextC, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
-                Text("v $version", color = blueTxtC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text(tr("v $version"), color = blueTxtC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x333B82F6))
                         .padding(horizontal = 9.dp, vertical = 3.dp))
             }
@@ -213,18 +213,18 @@ fun NewSettingsScreen(
                 val cur = latest
                 Spacer(Modifier.height(14.dp))
                 when {
-                    cur == null -> Text("Kein Update gefunden oder Server nicht erreichbar.", color = SubC, fontSize = 14.sp)
+                    cur == null -> Text(tr("Kein Update gefunden oder Server nicht erreichbar."), color = SubC, fontSize = 14.sp)
                     !UpdateChecker.isUpdateAvailable(ctx, cur) ->
-                        Text("\u2713  Du hast bereits die neueste Version.", color = greenC,
+                        Text(tr("\u2713  Du hast bereits die neueste Version."), color = greenC,
                             fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     else -> {
-                        Text("Neue Version verf\u00fcgbar: ${cur.tag}", color = amberC,
+                        Text(tr("Neue Version verf\u00fcgbar: ${cur.tag}"), color = amberC,
                             fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = { dl = cur }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) {
-                            Text("Jetzt installieren", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Jetzt installieren"), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -289,7 +289,7 @@ fun NewSettingsScreen(
             if (showPriv) {
                 AlertDialog(
                     onDismissRequest = { showPriv = false },
-                    title = { Text("Privates Konto") },
+                    title = { Text(tr("Privates Konto")) },
                     text = {
                         Column {
                             listOf(
@@ -317,7 +317,7 @@ fun NewSettingsScreen(
                             }
                         }
                     },
-                    confirmButton = { TextButton(onClick = { showPriv = false }) { Text("Schließen") } }
+                    confirmButton = { TextButton(onClick = { showPriv = false }) { Text(tr("Schließen")) } }
                 )
             }
 
@@ -335,24 +335,24 @@ fun NewSettingsScreen(
         }
 
         Column(Modifier.padding(top = 24.dp)) {
-            Text("KONTO", color = redC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text(tr("KONTO"), color = redC, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, OffC),
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = CardC, contentColor = TextC)
-            ) { Text("Abmelden", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text(tr("Abmelden"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(redBgC)
                 .border(1.dp, redLineC, RoundedCornerShape(16.dp))
                 .clickable { showDelete = true }.padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Konto l\u00f6schen", color = redSoftC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Alle Daten werden dauerhaft gel\u00f6scht", color = redC, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(tr("Konto l\u00f6schen"), color = redSoftC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Alle Daten werden dauerhaft gel\u00f6scht"), color = redC, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
 
-        Text("TobE v $version", color = Color(0xFF7A7A8A), fontSize = 12.sp, textAlign = TextAlign.Center,
+        Text(tr("TobE v $version"), color = Color(0xFF7A7A8A), fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 28.dp))
     }
 
@@ -370,10 +370,10 @@ fun NewSettingsScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Konto wirklich l\u00f6schen?") },
-            text = { Text("Alle Daten werden dauerhaft gel\u00f6scht. Das kann nicht r\u00fcckg\u00e4ngig gemacht werden.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) { Text("L\u00f6schen", color = redC) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } }
+            title = { Text(tr("Konto wirklich l\u00f6schen?")) },
+            text = { Text(tr("Alle Daten werden dauerhaft gel\u00f6scht. Das kann nicht r\u00fcckg\u00e4ngig gemacht werden.")) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) { Text(tr("L\u00f6schen"), color = redC) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Abbrechen")) } }
         )
     }
 }

@@ -37,14 +37,14 @@ fun VideoPlaylistSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Zu Playlist hinzufuegen", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Zu Playlist hinzufuegen"), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
 
             if (creating) {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it; error = null },
-                    label = { Text("Name der Playlist") },
+                    label = { Text(tr("Name der Playlist")) },
                     singleLine = true,
                     isError = error != null,
                     modifier = Modifier.fillMaxWidth()
@@ -59,7 +59,7 @@ fun VideoPlaylistSheet(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { creating = false; error = null }) { Text("Abbrechen") }
+                    TextButton(onClick = { creating = false; error = null }) { Text(tr("Abbrechen")) }
                     Button(onClick = {
                         val trimmed = newName.trim()
                         if (trimmed.isBlank()) {
@@ -68,15 +68,15 @@ fun VideoPlaylistSheet(
                             onCreatePlaylist(trimmed)
                             close(trimmed)
                         }
-                    }) { Text("Erstellen") }
+                    }) { Text(tr("Erstellen")) }
                 }
             } else {
-                TextButton(onClick = { creating = true; error = null }) { Text("+ Neue Playlist") }
+                TextButton(onClick = { creating = true; error = null }) { Text(tr("+ Neue Playlist")) }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(playlists.keys.toList()) { name ->
                         ListItem(
                             headlineContent = { Text(name) },
-                            supportingContent = { Text("${playlists[name]?.size ?: 0} Songs") },
+                            supportingContent = { Text(tr("${playlists[name]?.size ?: 0} Songs")) },
                             modifier = Modifier.clickable {
                                 onAddToPlaylist(name)
                                 close(name)

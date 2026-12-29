@@ -106,7 +106,7 @@ fun PlaylistHeader(
                 ) {
                     Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Zufall", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    Text(tr("Zufall"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(
@@ -117,7 +117,7 @@ fun PlaylistHeader(
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Alle abspielen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    Text(tr("Alle abspielen"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -131,7 +131,7 @@ fun PlaylistHeader(
                 ) {
                     Icon(DownloadIcons.Download, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Alle herunterladen (" + missingCount + ")", fontSize = 14.sp,
+                    Text(tr("Alle herunterladen (") + missingCount + ")", fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold)
                 }
             }

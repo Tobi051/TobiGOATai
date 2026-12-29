@@ -1,4 +1,6 @@
 package com.tobigoatai.ui.music
+
+import de.du.tobigoatai.tr
 import de.du.tobigoatai.lc
 import de.du.tobigoatai.fg
 import de.du.tobigoatai.inv
@@ -84,9 +86,9 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                     item { QuickSearches(viewModel) }
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Für dich", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(tr("Für dich"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.weight(1f))
-                            Text("Basierend auf deiner Musik", color = Ash, fontSize = 11.5.sp)
+                            Text(tr("Basierend auf deiner Musik"), color = Ash, fontSize = 11.5.sp)
                         }
                     }
                     if (state.isLoadingRecommendations && state.recommendations.isEmpty()) {
@@ -103,7 +105,7 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
                 else -> {
                     item {
                         Text(
-                            "${state.results.size} Treffer",
+                            tr("${state.results.size} Treffer"),
                             color = Ash, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                         )
@@ -121,8 +123,8 @@ fun ModernSearchTab(state: MusicUiState, viewModel: MusicViewModel) {
 private fun Header(state: MusicUiState) {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Suche", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, letterSpacing = (-0.6).sp)
-            Text("Songs und Videos", fontSize = 13.sp, color = Ash)
+            Text(tr("Suche"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, letterSpacing = (-0.6).sp)
+            Text(tr("Songs und Videos"), fontSize = 13.sp, color = Ash)
         }
         val hasResults = state.results.isNotEmpty()
         Box(
@@ -132,7 +134,7 @@ private fun Header(state: MusicUiState) {
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("${state.results.size}", color = if (hasResults) lc(0xFF2DD4BF) else Ash, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(tr("${state.results.size}"), color = if (hasResults) lc(0xFF2DD4BF) else Ash, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -217,14 +219,14 @@ private fun SongCard(song: SearchResult, state: MusicUiState, viewModel: MusicVi
     ) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
-                text = { Text("Als Nächstes spielen") },
+                text = { Text(tr("Als Nächstes spielen")) },
                 onClick = {
                     menuOpen = false
                     if (state.queue.isEmpty()) viewModel.play(song) else viewModel.addToQueueNext(song)
                 }
             )
             DropdownMenuItem(
-                text = { Text("Ans Ende der Warteschlange") },
+                text = { Text(tr("Ans Ende der Warteschlange")) },
                 onClick = {
                     menuOpen = false
                     if (state.queue.isEmpty()) viewModel.play(song) else viewModel.addToQueueEnd(song)
@@ -371,7 +373,7 @@ private fun QuickSearches(viewModel: MusicViewModel) {
         QuickCat("80er", "80er", lc(0xFFEC4899), lc(0x24EC4899), "\uD83D\uDCBF")
     )
     Column {
-        Text("SCHNELL SUCHEN", color = Ash, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, modifier = Modifier.padding(vertical = 6.dp))
+        Text(tr("SCHNELL SUCHEN"), color = Ash, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, modifier = Modifier.padding(vertical = 6.dp))
         cats.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 pair.forEach { c -> QuickCard(c, Modifier.weight(1f), viewModel) }

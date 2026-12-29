@@ -1,5 +1,7 @@
 package com.tobigoatai.ui.music
 
+import de.du.tobigoatai.tr
+
 import coil.compose.AsyncImage
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -52,7 +54,7 @@ fun ListeningStatsCards(vm: MusicViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Hörverlauf", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Hörverlauf"), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 labels.forEachIndexed { i, l ->
                     Box(
@@ -67,7 +69,7 @@ fun ListeningStatsCards(vm: MusicViewModel) {
                 }
             }
             if (items.isEmpty()) {
-                Text("Noch nichts gehört. Ein Song zählt nach 30 Sekunden.")
+                Text(tr("Noch nichts gehört. Ein Song zählt nach 30 Sekunden."))
             } else {
                 Text(
                     items.size.toString() + " Wiedergaben · " + items.map { it.id }.distinct().size +
@@ -79,13 +81,13 @@ fun ListeningStatsCards(vm: MusicViewModel) {
     if (items.isNotEmpty()) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Meistgespielte Songs", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Meistgespielte Songs"), style = MaterialTheme.typography.titleMedium)
                 topSongs.forEach { g -> StatSongRow(g.last(), g.size.toString() + "x", vm) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Meistgespielte Künstler", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Meistgespielte Künstler"), style = MaterialTheme.typography.titleMedium)
                 topArtists.forEach { en ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(en.key, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -98,7 +100,7 @@ fun ListeningStatsCards(vm: MusicViewModel) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Zuletzt gehört", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Zuletzt gehört"), style = MaterialTheme.typography.titleMedium)
                 recent.forEach { e ->
                     val mins = ((now - e.ts) / 60000L).coerceAtLeast(0L)
                     val ago = when {
@@ -126,11 +128,11 @@ private fun StatSongRow(e: PlayEntry, right: String, vm: MusicViewModel) {
     ) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
-                text = { Text("Als Nächstes spielen") },
+                text = { Text(tr("Als Nächstes spielen")) },
                 onClick = { menuOpen = false; vm.queueNextSaved(e.toSaved()) }
             )
             DropdownMenuItem(
-                text = { Text("Ans Ende der Warteschlange") },
+                text = { Text(tr("Ans Ende der Warteschlange")) },
                 onClick = { menuOpen = false; vm.queueEndSaved(e.toSaved()) }
             )
         }

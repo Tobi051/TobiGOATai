@@ -114,9 +114,9 @@ fun UsageTimeTab() {
                     .background(Color(0xFF3B1820))
                     .padding(14.dp)
             ) {
-                Text("Zeit für eine Pause", color = Color(0xFFFB7185), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Zeit für eine Pause"), color = Color(0xFFFB7185), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Du bist seit $dur am Stück in der App. Steh kurz auf, trink etwas und gönn deinen Augen eine Pause.",
+                    tr("Du bist seit $dur am Stück in der App. Steh kurz auf, trink etwas und gönn deinen Augen eine Pause."),
                     color = Color(0xFFF4F4F8), fontSize = 13.sp
                 )
             }

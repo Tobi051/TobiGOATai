@@ -232,7 +232,7 @@ fun SharedSongCard(text: String, modifier: Modifier = Modifier): Boolean {
                 ) {
                     if (ui.playlists.isEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("Keine Playlist") },
+                            text = { Text(tr("Keine Playlist")) },
                             onClick = { showPlaylists = false }
                         )
                     } else {

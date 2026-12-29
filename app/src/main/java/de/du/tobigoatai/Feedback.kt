@@ -74,7 +74,7 @@ fun FeedbackDialog(type: FeedbackType, username: String, onDismiss: () -> Unit) 
         title = { Text(type.title + " senden") },
         text = {
             if (done) {
-                Text("Danke! Deine Nachricht ist beim Team angekommen.")
+                Text(tr("Danke! Deine Nachricht ist beim Team angekommen."))
             } else {
                 OutlinedTextField(
                     value = text,
@@ -114,7 +114,7 @@ fun FeedbackDialog(type: FeedbackType, username: String, onDismiss: () -> Unit) 
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Schließen") }
+            TextButton(onClick = onDismiss) { Text(tr("Schließen")) }
         }
     )
 }
@@ -141,7 +141,7 @@ fun AdminInboxScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Feedback & Wünsche") },
+                title = { Text(tr("Feedback & Wünsche")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
@@ -154,7 +154,7 @@ fun AdminInboxScreen(onBack: () -> Unit) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 items.isEmpty() -> Text(
-                    "Noch keine Einträge.",
+                    tr("Noch keine Einträge."),
                     Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -1,5 +1,7 @@
 package com.tobigoatai.ui.music
 
+import de.du.tobigoatai.tr
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,8 +47,8 @@ fun LyricsPanel(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val l = lyrics
         when {
-            loading -> Text("Lade Songtext…", color = color.copy(alpha = 0.6f), fontSize = 14.sp)
-            l == null -> Text("Kein Songtext gefunden", color = color.copy(alpha = 0.6f), fontSize = 14.sp)
+            loading -> Text(tr("Lade Songtext…"), color = color.copy(alpha = 0.6f), fontSize = 14.sp)
+            l == null -> Text(tr("Kein Songtext gefunden"), color = color.copy(alpha = 0.6f), fontSize = 14.sp)
             l.isSynced -> {
                 val state = rememberLazyListState()
                 val idx = LyricsClient.currentIndex(l.synced, positionMs)

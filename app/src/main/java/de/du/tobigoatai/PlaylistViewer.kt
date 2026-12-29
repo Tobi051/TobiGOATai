@@ -58,12 +58,12 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
     delSong?.let { dsg ->
         AlertDialog(
             onDismissRequest = { delSong = null },
-            title = { Text("Download löschen?") },
+            title = { Text(tr("Download löschen?")) },
             text = { Text(dsg.title) },
             confirmButton = {
-                TextButton(onClick = { musicViewModel.deleteDownload(dsg.id); delSong = null }) { Text("Löschen") }
+                TextButton(onClick = { musicViewModel.deleteDownload(dsg.id); delSong = null }) { Text(tr("Löschen")) }
             },
-            dismissButton = { TextButton(onClick = { delSong = null }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(onClick = { delSong = null }) { Text(tr("Abbrechen")) } }
         )
     }
 
@@ -88,7 +88,7 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     header()
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text("Keine Songs in dieser Playlist.", color = VMuted)
+                        Text(tr("Keine Songs in dieser Playlist."), color = VMuted)
                     }
                 }
             } else {
@@ -109,11 +109,11 @@ fun PlaylistViewerOverlay(musicViewModel: MusicViewModel) {
                         ) {
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Als Nächstes spielen") },
+                                    text = { Text(tr("Als Nächstes spielen")) },
                                     onClick = { menuOpen = false; musicViewModel.queueNextSaved(song) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Ans Ende der Warteschlange") },
+                                    text = { Text(tr("Ans Ende der Warteschlange")) },
                                     onClick = { menuOpen = false; musicViewModel.queueEndSaved(song) }
                                 )
                             }

@@ -296,7 +296,7 @@ fun ChatBackgroundSettingsScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            Text("Bild aus Galerie wählen")
+            Text(tr("Bild aus Galerie wählen"))
         }
 
         if (pendingImage.isNotBlank()) {
@@ -387,7 +387,7 @@ fun ChatBackgroundSettingsScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
-            Text("Übernehmen")
+            Text(tr("Übernehmen"))
         }
     }
 }

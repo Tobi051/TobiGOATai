@@ -112,7 +112,7 @@ fun HelpScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hilfe & Support") },
+                title = { Text(tr("Hilfe & Support")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
@@ -127,7 +127,7 @@ fun HelpScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            Text("Antworten auf häufige Fragen", fontSize = 14.sp)
+            Text(tr("Antworten auf häufige Fragen"), fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             HELP_ARTICLES.forEach { HelpItem(it) }
         }
@@ -144,7 +144,7 @@ private fun HelpItem(article: HelpArticle) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                article.title,
+                tr(article.title),
                 modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp
@@ -152,15 +152,15 @@ private fun HelpItem(article: HelpArticle) {
             Text(if (open) "▲" else "▼", fontSize = 12.sp)
         }
         if (open) {
-            Text(article.body, fontSize = 14.sp, lineHeight = 21.sp)
+            Text(tr(article.body), fontSize = 14.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(10.dp))
-            Text("Könnte dir der Artikel weiterhelfen?", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Könnte dir der Artikel weiterhelfen?"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Row {
-                TextButton(onClick = { answer = true }) { Text("Ja") }
-                TextButton(onClick = { answer = false }) { Text("Nein") }
+                TextButton(onClick = { answer = true }) { Text(tr("Ja")) }
+                TextButton(onClick = { answer = false }) { Text(tr("Nein")) }
             }
-            if (answer == true) Text("Schön, dass es geholfen hat.", fontSize = 13.sp)
-            if (answer == false) Text("Dann melde dich in der App bei @admin.", fontSize = 13.sp)
+            if (answer == true) Text(tr("Schön, dass es geholfen hat."), fontSize = 13.sp)
+            if (answer == false) Text(tr("Dann melde dich in der App bei @admin."), fontSize = 13.sp)
         }
     }
 }

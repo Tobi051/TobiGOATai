@@ -227,7 +227,7 @@ fun ColorSettingsDialog(dark: Boolean, title: String, groupKeys: List<String>, o
                     OutlinedTextField(
                         value = hex,
                         onValueChange = { hex = it.take(7) },
-                        label = { Text("Hex (#RRGGBB)") },
+                        label = { Text(tr("Hex (#RRGGBB)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium
@@ -327,8 +327,8 @@ private fun SlotPreview(slot: ThemeStore.Slot, dark: Boolean, color: Color) {
         "surface", "ai_card" -> Box(bgOf(if (slot.key == "surface") "background" else "ai_bg"), contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 26.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
         }
-        "text" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
-        "muted" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text("abc", color = color, fontSize = small) }
+        "text" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text(tr("Aa"), color = color, fontSize = ts) }
+        "muted" -> Box(bgOf("background"), contentAlignment = Alignment.Center) { Text(tr("abc"), color = color, fontSize = small) }
         "primary" -> Box(bgOf("background"), contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 24.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
         }
@@ -336,8 +336,8 @@ private fun SlotPreview(slot: ThemeStore.Slot, dark: Boolean, color: Color) {
             Box(Modifier.size(44.dp, 24.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
         }
         "outline" -> Box(base.background(c("background"), shape).border(2.dp, color, shape))
-        "feed_text", "feed_muted" -> Box(bgOf("feed_bg"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
-        "ai_text" -> Box(bgOf("ai_bg"), contentAlignment = Alignment.Center) { Text("Aa", color = color, fontSize = ts) }
+        "feed_text", "feed_muted" -> Box(bgOf("feed_bg"), contentAlignment = Alignment.Center) { Text(tr("Aa"), color = color, fontSize = ts) }
+        "ai_text" -> Box(bgOf("ai_bg"), contentAlignment = Alignment.Center) { Text(tr("Aa"), color = color, fontSize = ts) }
         "chat_in" -> Box(bgOf("chat_bg"), contentAlignment = Alignment.CenterStart) {
             Box(Modifier.padding(start = 8.dp).size(40.dp, 22.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(10.dp, 10.dp, 10.dp, 2.dp)))
         }

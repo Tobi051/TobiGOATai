@@ -249,8 +249,8 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
     if (showBlockConfirm) {
         AlertDialog(
             onDismissRequest = { if (!blockBusy) showBlockConfirm = false },
-            title = { Text("Person sperren?") },
-            text = { Text("Du siehst dann keine Inhalte dieser Person mehr und sie kann dir nicht mehr folgen.") },
+            title = { Text(tr("Person sperren?")) },
+            text = { Text(tr("Du siehst dann keine Inhalte dieser Person mehr und sie kann dir nicht mehr folgen.")) },
             confirmButton = {
                 TextButton(enabled = !blockBusy, onClick = {
                     blockBusy = true
@@ -265,10 +265,10 @@ fun PublicProfileScreen(viewModel: ChatViewModel, targetUserId: String) {
                             showBlockConfirm = false
                         }
                     }
-                }) { Text("Sperren") }
+                }) { Text(tr("Sperren")) }
             },
             dismissButton = {
-                TextButton(enabled = !blockBusy, onClick = { showBlockConfirm = false }) { Text("Abbrechen") }
+                TextButton(enabled = !blockBusy, onClick = { showBlockConfirm = false }) { Text(tr("Abbrechen")) }
             }
         )
     }
@@ -443,7 +443,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
             )
             val handle = profile?.optJSONArray("handles")?.optString(0).orEmpty()
             if (handle.isNotBlank()) {
-                Text("@$handle", style = MaterialTheme.typography.bodyMedium,
+                Text(tr("@$handle"), style = MaterialTheme.typography.bodyMedium,
                     color = lc(0xFF9A9AA8), modifier = Modifier.padding(top = 2.dp))
             }
         }
@@ -574,7 +574,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                                     onDismissRequest = { openVideoPlaylist = null },
                                     confirmButton = {
                                         androidx.compose.material3.TextButton(onClick = { openVideoPlaylist = null }) {
-                                            androidx.compose.material3.Text("Schließen")
+                                            androidx.compose.material3.Text(tr("Schließen"))
                                         }
                                     },
                                     title = { androidx.compose.material3.Text(vpName) },
@@ -657,7 +657,7 @@ fun ProfileScreen(viewModel: ChatViewModel) {
                         enabled = !loading && remaining == 0L,
                         singleLine = !bio,
                         label = { Text(if (bio) "Über dich" else "Anzeigename") },
-                        supportingText = { Text("$count/$limit") }
+                        supportingText = { Text(tr("$count/$limit")) }
                     )
                     if (message.isNotBlank()) Text(message)
                 }

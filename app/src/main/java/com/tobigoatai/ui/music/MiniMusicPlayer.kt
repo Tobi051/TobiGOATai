@@ -374,7 +374,7 @@ fun MiniMusicPlayerBody(
             title = { Text(tr("Warteschlange")) },
             text = {
                 Column {
-                    Text("Tempo: " + state.playbackSpeed.toString().removeSuffix(".0") + "x", fontSize = 13.sp)
+                    Text(tr("Tempo: ") + state.playbackSpeed.toString().removeSuffix(".0") + "x", fontSize = 13.sp)
                     Row {
                         listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { spd ->
                             TextButton(
@@ -390,7 +390,7 @@ fun MiniMusicPlayerBody(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Stille überspringen", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(tr("Stille überspringen"), fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Switch(checked = state.skipSilence, onCheckedChange = { viewModel.setSkipSilence(it) })
                     }
                     Spacer(Modifier.height(6.dp))
@@ -400,19 +400,19 @@ fun MiniMusicPlayerBody(
                             TextButton(
                                 onClick = { viewModel.setSleepTimer(min) },
                                 contentPadding = PaddingValues(horizontal = 8.dp)
-                            ) { Text("$min Min") }
+                            ) { Text(tr("$min Min")) }
                         }
                     }
                     Row {
                         TextButton(
                             onClick = { viewModel.setSleepTimer(null, true) },
                             contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) { Text("Song-Ende") }
+                        ) { Text(tr("Song-Ende")) }
                         if (state.sleepTimerEndsAt != null || state.sleepAfterSong) {
                             TextButton(
                                 onClick = { viewModel.setSleepTimer(null) },
                                 contentPadding = PaddingValues(horizontal = 8.dp)
-                            ) { Text("Timer aus") }
+                            ) { Text(tr("Timer aus")) }
                         }
                     }
                     Spacer(Modifier.height(8.dp))

@@ -211,18 +211,18 @@ fun UpdateCheckHost() {
     if (show && current != null) {
         AlertDialog(
             onDismissRequest = { show = false },
-            title = { Text("Update verfügbar") },
+            title = { Text(tr("Update verfügbar")) },
             text = {
-                Text("Eine neue Version (${current.tag}) von TobE ist verfügbar. Jetzt herunterladen und installieren?")
+                Text(tr("Eine neue Version (${current.tag}) von TobE ist verfügbar. Jetzt herunterladen und installieren?"))
             },
             confirmButton = {
                 TextButton(onClick = {
                     show = false
                     downloadInfo = current
-                }) { Text("Jetzt aktualisieren") }
+                }) { Text(tr("Jetzt aktualisieren")) }
             },
             dismissButton = {
-                TextButton(onClick = { show = false }) { Text("Später") }
+                TextButton(onClick = { show = false }) { Text(tr("Später")) }
             }
         )
     }
@@ -271,16 +271,16 @@ fun UpdateDownloadDialog(context: Context, info: ReleaseInfo, onClose: () -> Uni
                 if (!failed) {
                     LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    Text("${(percent * 100).toInt()} %")
+                    Text(tr("${(percent * 100).toInt()} %"))
                 } else {
-                    Text("Der Download konnte nicht gestartet werden. Öffne die Release-Seite im Browser und lade die APK dort.")
+                    Text(tr("Der Download konnte nicht gestartet werden. Öffne die Release-Seite im Browser und lade die APK dort."))
                 }
             }
         },
         confirmButton = {
             if (done) {
                 TextButton(onClick = { id?.let { UpdateChecker.install(context, it) }; onClose() }) {
-                    Text("Installieren")
+                    Text(tr("Installieren"))
                 }
             } else if (failed) {
                 TextButton(onClick = {
@@ -291,9 +291,9 @@ fun UpdateDownloadDialog(context: Context, info: ReleaseInfo, onClose: () -> Uni
                         )
                     } catch (_: Throwable) {}
                     onClose()
-                }) { Text("Im Browser öffnen") }
+                }) { Text(tr("Im Browser öffnen")) }
             } else {
-                TextButton(onClick = { onClose() }) { Text("Schließen") }
+                TextButton(onClick = { onClose() }) { Text(tr("Schließen")) }
             }
         }
     )
@@ -308,7 +308,7 @@ fun UpdateSettingsSection() {
     var latest by remember { mutableStateOf<ReleaseInfo?>(null) }
     var downloadInfo by remember { mutableStateOf<ReleaseInfo?>(null) }
 
-    Text("Updates", style = MaterialTheme.typography.titleMedium)
+    Text(tr("Updates"), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(4.dp))
 
     Button(
@@ -330,17 +330,17 @@ fun UpdateSettingsSection() {
         Spacer(Modifier.height(8.dp))
         val current = latest
         if (current == null) {
-            Text("Kein Update gefunden oder Server nicht erreichbar.")
+            Text(tr("Kein Update gefunden oder Server nicht erreichbar."))
         } else if (!UpdateChecker.isUpdateAvailable(context, current)) {
-            Text("Du hast bereits die neueste Version (${current.tag}).")
+            Text(tr("Du hast bereits die neueste Version (${current.tag})."))
         } else {
-            Text("Neueste Version: ${current.tag}")
+            Text(tr("Neueste Version: ${current.tag}"))
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { downloadInfo = current },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Jetzt installieren")
+                Text(tr("Jetzt installieren"))
             }
         }
     }

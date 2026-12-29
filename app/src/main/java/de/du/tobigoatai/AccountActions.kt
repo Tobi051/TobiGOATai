@@ -49,12 +49,12 @@ fun AccountExtrasSection(token: String, onAccountDeleted: () -> Unit) {
     }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text("Konto", fontSize = 18.sp)
+        Text(tr("Konto"), fontSize = 18.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("Privates Konto")
-                Text("Profil nur für Freunde sichtbar", fontSize = 12.sp)
+                Text(tr("Privates Konto"))
+                Text(tr("Profil nur für Freunde sichtbar"), fontSize = 12.sp)
             }
             Switch(
                 checked = isPrivate,
@@ -80,10 +80,10 @@ fun AccountExtrasSection(token: String, onAccountDeleted: () -> Unit) {
         }
         HorizontalDivider()
         OutlinedButton(onClick = { showBlocked = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("Blockierte Nutzer")
+            Text(tr("Blockierte Nutzer"))
         }
         OutlinedButton(onClick = { showDelete = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("Konto löschen")
+            Text(tr("Konto löschen"))
         }
     }
 
@@ -102,12 +102,12 @@ fun DeleteAccountDialog(token: String, onDismiss: () -> Unit, onDeleted: () -> U
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Konto löschen") },
+        title = { Text(tr("Konto löschen")) },
         text = {
             Column {
-                Text("Dieser Schritt ist endgültig. Gib dein Passwort ein, um dein Konto zu löschen.")
+                Text(tr("Dieser Schritt ist endgültig. Gib dein Passwort ein, um dein Konto zu löschen."))
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Passwort") }, singleLine = true)
+                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(tr("Passwort")) }, singleLine = true)
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(error!!, color = MaterialTheme.colorScheme.error)
@@ -130,7 +130,7 @@ fun DeleteAccountDialog(token: String, onDismiss: () -> Unit, onDeleted: () -> U
                 }
             }) { Text(if (busy) "Lösche..." else "Löschen") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Abbrechen") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("Abbrechen")) } }
     )
 }
 
@@ -169,15 +169,15 @@ fun BlockedUsersDialog(token: String, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Blockierte Nutzer") },
+        title = { Text(tr("Blockierte Nutzer")) },
         text = {
             Column {
                 if (loading) {
-                    Text("Lädt...")
+                    Text(tr("Lädt..."))
                 } else if (error != null) {
                     Text(error!!, color = MaterialTheme.colorScheme.error)
                 } else if (users.isEmpty()) {
-                    Text("Niemand blockiert.")
+                    Text(tr("Niemand blockiert."))
                 } else {
                     LazyColumn {
                         items(users) { entry ->
@@ -190,7 +190,7 @@ fun BlockedUsersDialog(token: String, onDismiss: () -> Unit) {
                                             reload()
                                         } catch (_: Exception) {}
                                     }
-                                }) { Text("Entsperren") }
+                                }) { Text(tr("Entsperren")) }
                             }
                             HorizontalDivider()
                         }
@@ -198,7 +198,7 @@ fun BlockedUsersDialog(token: String, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Schließen")) } }
     )
 }
 
@@ -213,17 +213,17 @@ fun ChangePasswordDialog(token: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Passwort ändern") },
+        title = { Text(tr("Passwort ändern")) },
         text = {
             Column {
                 if (done) {
-                    Text("Passwort geändert.")
+                    Text(tr("Passwort geändert."))
                 } else {
-                    OutlinedTextField(value = oldPassword, onValueChange = { oldPassword = it }, label = { Text("Aktuelles Passwort") }, singleLine = true)
+                    OutlinedTextField(value = oldPassword, onValueChange = { oldPassword = it }, label = { Text(tr("Aktuelles Passwort")) }, singleLine = true)
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, label = { Text("Neues Passwort") }, singleLine = true)
+                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, label = { Text(tr("Neues Passwort")) }, singleLine = true)
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = repeatPassword, onValueChange = { repeatPassword = it }, label = { Text("Neues Passwort wiederholen") }, singleLine = true)
+                    OutlinedTextField(value = repeatPassword, onValueChange = { repeatPassword = it }, label = { Text(tr("Neues Passwort wiederholen")) }, singleLine = true)
                     if (error != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(error!!, color = MaterialTheme.colorScheme.error)
@@ -233,7 +233,7 @@ fun ChangePasswordDialog(token: String, onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (done) {
-                TextButton(onClick = onDismiss) { Text("Schließen") }
+                TextButton(onClick = onDismiss) { Text(tr("Schließen")) }
             } else {
                 TextButton(enabled = !busy && oldPassword.isNotBlank() && newPassword.length >= 6 && newPassword == repeatPassword, onClick = {
                     busy = true
@@ -251,6 +251,6 @@ fun ChangePasswordDialog(token: String, onDismiss: () -> Unit) {
                 }) { Text(if (busy) "Speichere..." else "Speichern") }
             }
         },
-        dismissButton = { if (!done) TextButton(enabled = !busy, onClick = onDismiss) { Text("Abbrechen") } }
+        dismissButton = { if (!done) TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("Abbrechen")) } }
     )
 }
