@@ -13,8 +13,8 @@ android {
         applicationId = "de.du.tobigoatai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 80
-        versionName = "1.79"
+        versionCode = 81
+        versionName = "1.80"
     }
 
     buildTypes {
